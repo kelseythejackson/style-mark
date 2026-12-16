@@ -10,6 +10,7 @@ import type { FrameRect } from './engine/runtime.js';
 import { ASPECTS, PLACEMENTS } from './engine/types';
 import { handleHelpKey } from './components/Help/help';
 import { HelpPanel } from './components/Help/HelpPanel';
+import { BrandStart } from './components/Start/BrandStart';
 import { handleHistoryKey } from './store/history';
 import { useGradientStore } from './store/useGradientStore';
 import { track } from './telemetry/analytics';
@@ -24,11 +25,15 @@ export default function App() {
   const hidden = useGradientStore((s) => s.benchHidden);
   const aspect = useGradientStore((s) => s.aspect);
   const placement = useGradientStore((s) => s.placement);
+  const startOpen = useGradientStore((s) => s.startOpen);
   const bar = useRef<HTMLElement>(null);
   const lastBarBottom = useRef(72);
   const [frame, setFrame] = useState<FrameRect | null>(null);
   const [barBottom, setBarBottom] = useState(72);
   const [benchH, setBenchH] = useState(260);
+  const [benchMax, setBenchMax] = useState(400);
+  /** The bench's natural height when last measured, kept while a view without a bench is open. */
+  const lastBench = useRef(0);
   const [dock, setDock] = useState({ w: 0, top: 0 });
 
   // In context frames the placement; every other view frames the export aspect ratio.
@@ -55,24 +60,28 @@ export default function App() {
   }, [view]);
 
   // Open a share link: load its params, then clear the hash so a refresh keeps later edits.
-  useEffect(() => {
+  // Otherwise a first visit starts from brand cues. Before paint, so the bench doesn't flash first.
+  useLayoutEffect(() => {
     const shared = readHashParams();
     if (shared) {
       setParams(shared);
       track('Share link opened');
       history.replaceState(null, '', location.pathname + location.search);
-    }
+    } else if (!useGradientStore.getState().startSeen) useGradientStore.getState().openStart();
   }, [setParams]);
 
-  // The bench is the same height in every view and its space is always reserved, so the frame,
-  // and the art composed around it, stays put when you switch views or hide the panels.
-  // Only the frame's shape changes, when In context shows a placement with a different aspect ratio.
+  // The bench is as tall as its controls (capped on short screens), and the frame fits in the space above it.
+  // That space stays reserved while the bench is hidden or another view is open, so the art doesn't jump.
+  // The frame's shape changes when In context shows a placement with a different aspect ratio.
   useLayoutEffect(() => {
     const fit = () => {
       const W = window.innerWidth;
       const H = window.innerHeight;
       const docked = matchMedia(DOCK_QUERY).matches;
-      const bench = W >= 1024 ? 292 : Math.round(H * 0.46); // 292 fits the tallest bench (Edit) without scrolling
+      const max = Math.round(H * (W >= 1024 ? 0.5 : 0.46));
+      const el = document.querySelector('[data-bench]');
+      if (el && !docked) lastBench.current = el.getBoundingClientRect().height;
+      const bench = Math.min(max, lastBench.current || max);
       if (bar.current) lastBarBottom.current = bar.current.getBoundingClientRect().bottom;
       const inset = docked || W < 640 ? 12 : 16; // the bench's distance from the screen edge
       // Docked: the bench is a column on the right, below the bar; the frame gets the rest.
@@ -91,6 +100,7 @@ export default function App() {
       setFrame({ x: left + (aw - w) / 2, y: top + (ah - h) / 2, w, h });
       setBarBottom(lastBarBottom.current);
       setBenchH(bench);
+      setBenchMax(max);
       setDock({ w: benchW, top });
     };
     // Layout measurement of the top bar (an external system): sync is the point here.
@@ -98,19 +108,21 @@ export default function App() {
     fit();
     const ro = new ResizeObserver(fit);
     if (bar.current) ro.observe(bar.current);
+    const benchEl = document.querySelector('[data-bench]');
+    if (benchEl) ro.observe(benchEl); // a style with more controls, or a longer palette note
     window.addEventListener('resize', fit);
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [hidden, ratio]);
+  }, [hidden, ratio, view, startOpen]);
 
   return (
-    <div className="fixed inset-0 overflow-hidden" style={{ '--bench-h': `${benchH}px`, '--bench-w': `${dock.w}px`, '--bench-top': `${dock.top}px` } as CSSProperties}>
+    <div className="fixed inset-0 overflow-hidden" style={{ '--bench-h': `${benchH}px`, '--bench-max': `${benchMax}px`, '--bench-w': `${dock.w}px`, '--bench-top': `${dock.top}px` } as CSSProperties}>
       <GradientCanvas frame={frame} />
 
       {/* The export frame: everything outside it is veiled, lightly while editing and more in context */}
-      {frame && !hidden && view !== 'outputs' && (
+      {frame && !hidden && !startOpen && view !== 'outputs' && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute z-[5] rounded-[3px] ring-1 ring-white/80"
@@ -129,9 +141,15 @@ export default function App() {
       ) : (
         <>
           <TopBar ref={bar} />
-          {view === 'edit' && <EditBench />}
-          {view === 'context' && <ContextView frame={frame} />}
-          {view === 'outputs' && <OutputsSheet top={barBottom + 12} />}
+          {startOpen ? (
+            <BrandStart top={barBottom + 12} />
+          ) : (
+            <>
+              {view === 'edit' && <EditBench />}
+              {view === 'context' && <ContextView frame={frame} />}
+              {view === 'outputs' && <OutputsSheet top={barBottom + 12} />}
+            </>
+          )}
           <HelpPanel top={barBottom + 12} />
         </>
       )}

@@ -27,6 +27,10 @@ export type Events = {
   Undo: undefined;
   'Help opened': undefined;
   'Preview stalled': undefined;
+  'Brand start shown': undefined;
+  'Brand start skipped': undefined;
+  'Brand colors from image': { count: number };
+  'Brand option used': { style: string; round: number; colors: number; mood: string };
 };
 
 /** Local and automated visits would skew the numbers, as Umami's own tracker also avoids. */

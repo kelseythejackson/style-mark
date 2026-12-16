@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useGradientStore } from '../../store/useGradientStore';
 import { Button } from '../ui';
 import { useHelp } from './help';
 
@@ -20,6 +21,7 @@ const TERMS: { group: string; items: [string, string][] }[] = [
       ['Mesh', 'Soft fields of color that drift and blend. The first color is the base.'],
       ['Flow', 'A moving liquid surface, lit from one side. Colors run from troughs to crests.'],
       ['Ripple', 'Rings spreading from one to three drops, with the same trough-to-crest colors.'],
+      ['Particles', 'Shaded beads circling a tilted ring, bunched into a clump on one side and thinning out on the other. Each bead takes a color from your palette.'],
     ],
   },
   {
@@ -44,6 +46,17 @@ const TERMS: { group: string; items: [string, string][] }[] = [
       ['Tilt', 'Flow and Ripple: lowers your view toward a horizon that fades into the last color.'],
       ['Sheen', 'Flow and Ripple: shifts the colors with the slope, like a soap film.'],
       ['Detail', 'Flow: the small waves on top of the big ones.'],
+    ],
+  },
+  {
+    group: 'Particles settings',
+    items: [
+      ['Density', 'How many beads there are. Low leaves little more than the clump; high fills the whole ring.'],
+      ['Bead size', 'How big the beads are. Bigger beads means fewer of them.'],
+      ['Scatter', 'How far beads stray from the ring on its thin side.'],
+      ['Tilt', 'How far the ring tips back, from nearly face-on to nearly edge-on.'],
+      ['Scale', 'Higher makes the ring smaller in the frame.'],
+      ['Sheen', 'How bright the highlight on each bead is.'],
     ],
   },
   {
@@ -88,6 +101,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** Help: how the app works, the words it uses, and its shortcuts. Non-modal, so the art stays usable. */
 export function HelpPanel({ top }: { top: number }) {
   const { open, setOpen } = useHelp();
+  const openStart = useGradientStore((s) => s.openStart);
   const panel = useRef<HTMLElement>(null);
   const returnTo = useRef<Element | null>(null);
 
@@ -125,6 +139,16 @@ export function HelpPanel({ top }: { top: number }) {
           Close
         </Button>
       </div>
+
+      <Button
+        className="mt-4 w-full"
+        onClick={() => {
+          setOpen(false);
+          openStart();
+        }}
+      >
+        Start from brand colors again
+      </Button>
 
       <Section title="How it works">
         <ol className="space-y-2.5">

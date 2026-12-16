@@ -28,3 +28,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local Claude Code settings and Impeccable plugin state
+.claude/settings.local.json
+.impeccable/

@@ -31,6 +31,12 @@ type State = {
   benchHidden: boolean;
   placement: PlacementId;
   text: BrandText;
+  /** The brand-cues start screen is showing. */
+  startOpen: boolean;
+  /** The start screen has been shown and closed once; it does not open by itself after that. */
+  startSeen: boolean;
+  openStart: () => void;
+  closeStart: () => void;
   setView: (view: View) => void;
   setBenchHidden: (hidden: boolean) => void;
   setPlacement: (placement: PlacementId) => void;
@@ -48,7 +54,7 @@ type State = {
   deletePreset: (id: string) => void;
 };
 
-type Persisted = Pick<State, 'params' | 'presets' | 'aspect' | 'placement' | 'text'>;
+type Persisted = Pick<State, 'params' | 'presets' | 'aspect' | 'placement' | 'text' | 'startSeen'>;
 
 const withColors =(s: State, colors: string[]) => ({ params: { ...s.params, colors } });
 
@@ -63,9 +69,14 @@ export const useGradientStore = create<State>()(
       benchHidden: false,
       placement: 'hero',
       text: DEFAULT_TEXT,
+      startOpen: false,
+      startSeen: false,
 
-      setView: (view) => set({ view, benchHidden: false }),
-      setBenchHidden: (benchHidden) => set({ benchHidden }),
+      openStart: () => set({ startOpen: true, view: 'edit', benchHidden: false }),
+      closeStart: () => set({ startOpen: false, startSeen: true }),
+      // Going to another view or hiding the panels leaves the start screen
+      setView: (view) => set((s) => ({ view, benchHidden: false, startOpen: false, startSeen: s.startSeen || s.startOpen })),
+      setBenchHidden: (benchHidden) => set((s) => ({ benchHidden, startOpen: false, startSeen: s.startSeen || s.startOpen })),
       setPlacement: (placement) => set({ placement }),
       setText: (patch) => set((s) => ({ text: { ...s.text, ...patch } })),
       setParam: (key, value) => set((s) => ({ params: { ...s.params, [key]: value } })),
@@ -115,7 +126,7 @@ export const useGradientStore = create<State>()(
         }
         return p; // merge() below validates every field
       },
-      partialize: (s) => ({ params: s.params, presets: s.presets, aspect: s.aspect, placement: s.placement, text: s.text }),
+      partialize: (s) => ({ params: s.params, presets: s.presets, aspect: s.aspect, placement: s.placement, text: s.text, startSeen: s.startSeen }),
       // localStorage is user-editable: validate everything on the way in.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
@@ -125,6 +136,8 @@ export const useGradientStore = create<State>()(
           params: p.params ? sanitizeParams(p.params) : current.params,
           placement: PLACEMENTS.some((x) => x.id === p.placement) ? (p.placement as PlacementId) : current.placement,
           text: p.text ? sanitizeText(p.text) : current.text,
+          // Saved state from before the start screen existed means a returning user: don't show it to them
+          startSeen: p.startSeen === true || (p.startSeen === undefined && p.params !== undefined),
           presets: Array.isArray(p.presets)
             ? p.presets
                 .filter((x) => x && typeof x.id === 'string')
