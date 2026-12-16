@@ -40,6 +40,28 @@ export function parseColor(input: string): string | null {
   return a === b && typeof a === 'string' && a.startsWith('#') ? a : null;
 }
 
+/** Luminance floor for "Black text safe": keep in sync with the 0.26 in the shader (runtime.js). */
+export const TEXT_SAFE_FLOOR = 0.26;
+
+/**
+ * The color "Black text safe" shows in place of `hex`: the shader's lift, done once on the CPU.
+ * Brightens in the same hue first, then mixes in white for whatever is left. Returns `hex` itself
+ * when it is already light enough. Uses the shader's 2.2 gamma, not the sRGB curve, so it matches.
+ */
+export function liftForText(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  let lin = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => (c / 255) ** 2.2);
+  const lum = (v: number[]) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  const L = lum(lin);
+  if (L >= TEXT_SAFE_FLOOR) return hex;
+  const m = Math.max(...lin);
+  if (m > 1e-4) lin = lin.map((c) => c * Math.min(TEXT_SAFE_FLOOR / Math.max(L, 1e-5), 1 / m));
+  const L2 = lum(lin);
+  const t = Math.max(0, (TEXT_SAFE_FLOOR - L2) / (1 - L2));
+  lin = lin.map((c) => c + (1 - c) * t);
+  return `#${lin.map((c) => Math.round(Math.min(1, c) ** (1 / 2.2) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export const randomHex = () => hslToHex(Math.random() * 360, 0.65 + Math.random() * 0.3, 0.5 + Math.random() * 0.2);
 
 /** Small deterministic PRNG so the CSS fallback is stable per seed. */

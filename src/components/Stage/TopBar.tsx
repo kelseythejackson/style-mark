@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import { reducedMotion } from '../../engine/motion';
 import { ASPECTS } from '../../engine/types';
 import { useHistory } from '../../store/history';
+import { useHelp } from '../Help/help';
 import { useGradientStore, type View } from '../../store/useGradientStore';
 import { Button, Segmented } from '../ui';
 
@@ -103,6 +104,9 @@ function MoreMenu() {
           <Button variant="text" onClick={then(() => setBenchHidden(true))} className="!justify-start !px-2 !py-2">
             Hide panels
           </Button>
+          <Button variant="text" onClick={then(() => useHelp.getState().setOpen(true))} className="!justify-start !px-2 !py-2">
+            Help
+          </Button>
         </div>
       )}
     </div>
@@ -112,6 +116,7 @@ function MoreMenu() {
 /** Floating glass bar: title and playback, the view switch, then framing and export. */
 export const TopBar = forwardRef<HTMLElement>(function TopBar(_, ref) {
   const { view, setView, aspect, setAspect, playing, togglePlaying, randomizeSeed, setBenchHidden } = useGradientStore();
+  const { open: help, setOpen: setHelp } = useHelp();
 
   return (
     <header
@@ -119,7 +124,7 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, ref) {
       className="glass absolute inset-x-3 top-3 z-30 flex items-center justify-between gap-x-4 gap-y-2 rounded-xl py-1.5 pr-1.5 pl-1.5 roomy:inset-x-4 roomy:top-4 roomy:flex-wrap roomy:py-2 roomy:pr-2 roomy:pl-4 roomy:xl:grid roomy:xl:grid-cols-[1fr_auto_1fr]"
     >
       {/* Phones show only the view switch and More; the title stays for screen readers */}
-      <div className="flex items-center gap-5 compact:contents">
+      <div className="flex items-center gap-4 compact:contents xl:gap-5">
         <h1 className="text-[15px] font-semibold compact:sr-only">Brand Gradient</h1>
         <Button variant="text" onClick={togglePlaying} disabled={reducedMotion} aria-pressed={!playing} title={stillTitle} className="compact:hidden">
           {playLabel(playing)}
@@ -134,12 +139,15 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, ref) {
       <Segmented label="View" options={VIEWS} value={view} onChange={setView} glass />
       {/* Controls that only apply to some views keep their space when hidden,
           so the bar is the same height and layout in every view */}
-      <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 roomy:flex roomy:xl:flex-nowrap roomy:xl:justify-end">
+      <div className="hidden flex-wrap items-center gap-x-3 gap-y-2 roomy:flex xl:gap-x-4 roomy:xl:flex-nowrap roomy:xl:justify-end">
         <div className={view === 'edit' ? '' : 'invisible'} inert={view !== 'edit'}>
           <Segmented label="Export frame" options={ASPECTS} value={aspect} onChange={setAspect} glass />
         </div>
         <Button variant="text" onClick={() => setBenchHidden(true)}>
           Hide panels
+        </Button>
+        <Button variant="text" onClick={() => setHelp(!help)} aria-expanded={help} aria-keyshortcuts="?" title="Help (?)">
+          Help
         </Button>
         <div className={view === 'outputs' ? 'invisible' : ''} inert={view === 'outputs'}>
           <Button variant="primary" onClick={() => setView('outputs')}>

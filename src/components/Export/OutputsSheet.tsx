@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { cssBackground } from '../../engine/color';
 import { rendererHandle } from '../../engine/rendererHandle';
 import { EXPORT_SIZES, type ExportSize } from '../../engine/types';
 import { useGradientStore } from '../../store/useGradientStore';
 import { shareUrl } from '../Presets/shareUrl';
 import { Button } from '../ui';
 import { TARGETS, type CodeTarget } from './codegen';
-import { downloadBlob, exportPng, exportZip } from './imageExport';
+import { describeFailure, downloadBlob, ExportError, exportPng, exportZip, type ZipProgress } from './imageExport';
+import { track } from '../../telemetry/analytics';
+import { report } from '../../telemetry/monitoring';
 
 const pick = (w: number, h: number) => EXPORT_SIZES.find((s) => s.w === w && s.h === h)!;
 const CROPS: { key: string; label: string; size: ExportSize }[] = [
@@ -19,9 +22,16 @@ const CROPS: { key: string; label: string; size: ExportSize }[] = [
 export function OutputsSheet({ top }: { top: number }) {
   const params = useGradientStore((s) => s.params);
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  // The params the previews show; while they differ from the current ones, new previews are rendering
+  const [previewed, setPreviewed] = useState<typeof params | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
   const live = useRef<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [progress, setProgress] = useState<ZipProgress | null>(null);
+  /** The last failed export: what went wrong and how to recover. */
+  const [failure, setFailure] = useState<{ message: string; retry: () => void; without4k?: () => void } | null>(null);
+  const placeholder = useMemo(() => cssBackground(params), [params]);
   const [target, setTarget] = useState<CodeTarget>('react');
   const code = useMemo(() => TARGETS[target].build(params), [target, params]);
 
@@ -30,16 +40,25 @@ export function OutputsSheet({ top }: { top: number }) {
     let cancelled = false;
     const t = setTimeout(async () => {
       const r = rendererHandle.current;
-      if (!r) return;
+      if (!r) return setPreviewFailed(true);
       const next: Record<string, string> = {};
-      for (const c of CROPS) {
-        const s = 520 / Math.max(c.size.w, c.size.h);
-        next[c.key] = URL.createObjectURL(await r.exportPNG(Math.round(c.size.w * s), Math.round(c.size.h * s)));
+      try {
+        for (const c of CROPS) {
+          const s = 520 / Math.max(c.size.w, c.size.h);
+          next[c.key] = URL.createObjectURL(await r.exportPNG(Math.round(c.size.w * s), Math.round(c.size.h * s)));
+        }
+      } catch {
+        Object.values(next).forEach(URL.revokeObjectURL);
+        // The CSS version stays in place; downloads report their own errors
+        if (!cancelled) setPreviewFailed(true);
+        return;
       }
       if (cancelled) return Object.values(next).forEach(URL.revokeObjectURL);
       live.current.forEach(URL.revokeObjectURL);
       live.current = Object.values(next);
       setPreviews(next);
+      setPreviewed(params);
+      setPreviewFailed(false);
     }, 250);
     return () => {
       cancelled = true;
@@ -48,19 +67,39 @@ export function OutputsSheet({ top }: { top: number }) {
   }, [params]);
   useEffect(() => () => live.current.forEach(URL.revokeObjectURL), []);
 
-  const run = async (label: string, fn: () => Promise<void>) => {
+  const rendering = !previewFailed && previewed !== params;
+
+  const run = async (label: string, fn: () => Promise<void>, without4k?: () => void) => {
     if (!rendererHandle.current) return setStatus('Image export needs WebGL2, which this browser does not have.');
     setBusy(true);
+    setFailure(null);
     setStatus(`Rendering ${label}…`);
     try {
       await fn();
       setStatus(`Downloaded ${label}.`);
     } catch (err) {
-      setStatus(`Export failed: ${(err as Error).message}. Try a smaller size.`);
+      setStatus('');
+      const big = err instanceof ExportError && err.failure.kind === 'memory' && err.failure.size.w >= 3840;
+      const reason = err instanceof ExportError ? err.failure.kind : 'unknown';
+      track('Export failed', { reason });
+      report(err, { area: 'export', reason });
+      setFailure({ message: describeFailure(err), retry: () => run(label, fn, without4k), without4k: big ? without4k : undefined });
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
+  const zipLabel = (p: ZipProgress) => (p.packing ? 'Packing the .zip…' : `Rendering ${p.size!.w} × ${p.size!.h} (${p.done + 1} of ${p.total})…`);
+  const downloadZip = (sizes: readonly (typeof EXPORT_SIZES)[number][]): void =>
+    void run(
+      sizes.length === EXPORT_SIZES.length ? 'all sizes' : 'all sizes except 4K',
+      () =>
+        exportZip(rendererHandle.current!, sizes, (p) => {
+          setProgress(p);
+          setStatus(zipLabel(p));
+        }).then(() => track('Exported', { format: 'zip', size: sizes.length === EXPORT_SIZES.length ? 'all' : 'all-but-4k' })),
+      () => downloadZip(sizes.filter((s) => s.w < 3840)),
+    );
   const copy = async (text: string, done: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -84,9 +123,21 @@ export function OutputsSheet({ top }: { top: number }) {
           <p className="text-[14px] text-mid">Previews show the frame on screen now. Downloads render at full size.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => copy(shareUrl(params), 'Share link copied.')}>Copy share link</Button>
-          <Button variant="primary" disabled={busy} onClick={() => run('all sizes', () => exportZip(rendererHandle.current!, EXPORT_SIZES))}>
-            Download all as .zip
+          <Button
+            onClick={() => {
+              copy(shareUrl(params), 'Share link copied.');
+              track('Share link copied');
+            }}
+          >
+            Copy share link
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={() => downloadZip(EXPORT_SIZES)} className="relative overflow-hidden">
+            {progress ? (progress.packing ? 'Packing…' : `Rendering ${progress.done + 1} of ${progress.total}…`) : 'Download all as .zip'}
+            {progress && (
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-white/25">
+                <span className="block h-full bg-white transition-[width]" style={{ width: `${((progress.done + (progress.packing ? 0 : 0.5)) / progress.total) * 100}%` }} />
+              </span>
+            )}
           </Button>
         </div>
       </div>
@@ -95,13 +146,21 @@ export function OutputsSheet({ top }: { top: number }) {
         {CROPS.map((c) => (
           <li key={c.key} className="flex flex-col gap-2.5">
             <div
-              className="max-w-full self-start rounded-md bg-white bg-cover bg-center ring-1 ring-black/10"
+              className="relative max-w-full self-start overflow-hidden rounded-md bg-cover bg-center ring-1 ring-black/10"
               style={{
                 aspectRatio: `${c.size.w} / ${c.size.h}`,
                 // sized so all four crops share one row on a desktop screen (their widths add up to ~5.3 × height)
                 height: 'max(120px, min(32vh, calc((100vw - 220px) / 5.3)))',
-                backgroundImage: previews[c.key] ? `url(${previews[c.key]})` : undefined }}
-            />
+                // The CSS version of the look shows at once; the rendered preview replaces it
+                background: previews[c.key] && !rendering ? `center / cover url(${previews[c.key]})` : placeholder,
+              }}
+            >
+              {rendering && (
+                <span className="absolute inset-0 grid place-items-center bg-white/25 motion-safe:animate-pulse">
+                  <span className="glass glass-strong rounded-full px-2 py-0.5 text-[12px] font-medium text-graphite">Rendering preview…</span>
+                </span>
+              )}
+            </div>
             <div className="flex flex-col gap-0.5 text-[13px]">
               <span>
                 <span className="font-medium">{c.label}</span>{' '}
@@ -112,8 +171,10 @@ export function OutputsSheet({ top }: { top: number }) {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => run(`${c.label} PNG`, () => exportPng(rendererHandle.current!, c.size))}
-                className="self-start font-medium text-signal hover:underline disabled:opacity-40"
+                onClick={() =>
+                  run(`${c.label} PNG`, () => exportPng(rendererHandle.current!, c.size).then(() => track('Exported', { format: 'png', size: `${c.size.w}x${c.size.h}` })))
+                }
+                className="-my-1 self-start py-1 font-medium text-signal hover:underline disabled:opacity-40"
               >
                 Download
               </button>
@@ -121,7 +182,19 @@ export function OutputsSheet({ top }: { top: number }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[13px] text-mid">The .zip also includes a 4K version (3840 × 2160).</p>
+      <p className="mt-3 text-[13px] text-mid">
+        The .zip also includes a 4K version (3840 × 2160).
+        {previewFailed && ' Previews show a simplified version because this browser could not render them; downloads may still work.'}
+      </p>
+      {failure && (
+        <div role="alert" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-white/90 px-4 py-3 text-[13px] ring-1 ring-error/40">
+          <span className="min-w-0 flex-1 basis-72 font-medium text-error">{failure.message}</span>
+          <span className="flex flex-wrap gap-2">
+            {failure.without4k && <Button onClick={failure.without4k}>Download .zip without 4K</Button>}
+            <Button onClick={failure.retry}>Try again</Button>
+          </span>
+        </div>
+      )}
 
       <section aria-labelledby="code-h" className="mt-7 rounded-xl bg-white/85 p-4 ring-1 ring-graphite/10 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -148,8 +221,22 @@ export function OutputsSheet({ top }: { top: number }) {
           {code}
         </pre>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={() => copy(code, `${TARGETS[target].label} code copied.`)}>Copy code</Button>
-          <Button onClick={() => downloadBlob(new Blob([code], { type: TARGETS[target].mime }), TARGETS[target].file)}>Download {TARGETS[target].file}</Button>
+          <Button
+            onClick={() => {
+              copy(code, `${TARGETS[target].label} code copied.`);
+              track('Exported', { format: 'code', target });
+            }}
+          >
+            Copy code
+          </Button>
+          <Button
+            onClick={() => {
+              downloadBlob(new Blob([code], { type: TARGETS[target].mime }), TARGETS[target].file);
+              track('Exported', { format: 'code', target });
+            }}
+          >
+            Download {TARGETS[target].file}
+          </Button>
         </div>
       </section>
 

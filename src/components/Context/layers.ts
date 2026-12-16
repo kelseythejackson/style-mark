@@ -27,6 +27,8 @@ export type LayerResult = {
   need: number;
   /** Font size at full export size. */
   px: number;
+  /** Button only: its fill against the art around it, lowest recently. Needs 3:1 (WCAG 1.4.11). Null when unmeasured. */
+  edge?: number | null;
   /** True when the text color follows the art live, so the reading is for now, not the last 10 s. */
   live?: boolean;
   /** Where to pin the reading, relative to the placement. */

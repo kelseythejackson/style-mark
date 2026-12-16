@@ -3,6 +3,7 @@ import { thumbnailFor } from '../../engine/thumbnail';
 import { STARTERS, type GradientParams } from '../../engine/types';
 import { useGradientStore } from '../../store/useGradientStore';
 import { Button, Heading } from '../ui';
+import { track } from '../../telemetry/analytics';
 
 function PresetChip({ name, params, current, onLoad, onDelete }: { name: string; params: GradientParams; current: boolean; onLoad: () => void; onDelete?: () => void }) {
   const bg = useMemo(() => thumbnailFor(params), [params]);
@@ -30,8 +31,10 @@ export function StartFrom() {
   const [name, setName] = useState('');
   const [status, setStatus] = useState('');
 
-  const load = (id: string, p: GradientParams, label: string) => {
+  const load = (id: string, p: GradientParams, label: string, saved = false) => {
     setParams({ ...p, colors: [...p.colors] });
+    // A saved look's name is the user's own text, so it is reported only as "saved"
+    track('Look loaded', { look: saved ? 'saved' : label });
     setCurrent(id);
     setStatus(`Loaded ${label}.`);
   };
@@ -54,6 +57,7 @@ export function StartFrom() {
             e.preventDefault();
             const label = name.trim() || `Look ${presets.length + 1}`;
             savePreset(label);
+            track('Look saved');
             setName('');
             setNaming(false);
             setStatus(`Saved ${label}.`);
@@ -92,7 +96,7 @@ export function StartFrom() {
               name={p.name}
               params={p.params}
               current={current === p.id}
-              onLoad={() => load(p.id, p.params, p.name)}
+              onLoad={() => load(p.id, p.params, p.name, true)}
               onDelete={() => {
                 deletePreset(p.id);
                 setStatus(`Deleted ${p.name}.`);

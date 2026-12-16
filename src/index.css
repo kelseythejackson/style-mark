@@ -7,12 +7,15 @@
   --color-bench: #e4e5e8;
   --color-plate: #f7f7f8;
   --color-graphite: #24262c;
-  --color-mid: #5d6069; /* secondary text: 5.2:1 on bench */
+  /* Text colors hold 4.5:1 (WCAG AA) on .glass even over black art, the worst case, and more on bench */
+  --color-mid: #52555e; /* secondary text: 4.9:1 on glass over black, 5.9:1 on bench */
   --color-scale: #8a8d96; /* decorative only, never body text */
   --color-hair: #c9cbd1;
   --color-seg: #d5d7dc;
-  --color-signal: #5847ff; /* the control you are adjusting */
-  --color-error: #b3261e; /* invalid input: 6.5:1 on white, 5.2:1 on bench */
+  --color-signal: #4733e0; /* the control you are adjusting, and links: 4.9:1 on glass over black */
+  --color-error: #a1221a; /* invalid input: 5.0:1 on glass over black, 7.6:1 on white */
+  --color-pass: #11663d; /* contrast check passes: 4.6:1 on glass over black */
+  --color-warn: #7a4200; /* contrast check needs work: 5.3:1 on glass over black */
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -108,14 +111,15 @@ body {
 
 /* Glass: the only surface that sits on the live art (top bar, bench, sheet, pins). */
 .glass {
-  background: rgb(255 255 255 / 0.72);
+  /* 0.82 is the least that keeps text tokens at 4.5:1 over black art (see the tokens above) */
+  background: rgb(255 255 255 / 0.82);
   -webkit-backdrop-filter: blur(30px) saturate(1.2);
   backdrop-filter: blur(30px) saturate(1.2);
   border: 1px solid rgb(255 255 255 / 0.85);
   box-shadow: 0 8px 32px rgb(36 38 44 / 0.08);
 }
 .glass-strong {
-  background: rgb(255 255 255 / 0.82);
+  background: rgb(255 255 255 / 0.88);
 }
 /* Glass inside glass (a menu in the top bar): the parent's backdrop-filter stops the child's blur
    from reaching the page, so it needs a near-solid fill to stay readable over the panels. */

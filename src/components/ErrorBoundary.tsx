@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Hook for error monitoring (Sentry or similar) once it is added.
+    // Sentry gets this through React's root error hooks (main.tsx), with the component stack
     console.error('[brand-gradient] render error:', error, info.componentStack);
   }
 

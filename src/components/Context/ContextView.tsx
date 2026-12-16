@@ -4,6 +4,7 @@ import type { FrameRect } from '../../engine/runtime.js';
 import { thumbnailFor } from '../../engine/thumbnail';
 import { PLACEMENTS, type BrandText, type PlacementId } from '../../engine/types';
 import { useGradientStore } from '../../store/useGradientStore';
+import { trackOnce } from '../../telemetry/analytics';
 import { Button, Heading, Segmented } from '../ui';
 import { adaptiveFill } from './adaptive';
 import { brandFont, EXPORT_WIDTH, ink, LAYER_LABEL, LAYERS, type LayerId, type LayerResult } from './layers';
@@ -25,7 +26,12 @@ const scrimBackground = (p: PlacementId, hex: string) =>
     : rgba(hex, SCRIM_ALPHA[p]);
 
 type Results = Partial<Record<LayerId, LayerResult>>;
-const passes = (r?: LayerResult) => !!r && r.ratio != null && r.ratio >= r.need;
+/** A button's shape needs 3:1 against what surrounds it (WCAG 1.4.11), like large text. */
+const EDGE_NEED = 3;
+const labelPasses = (r?: LayerResult) => !!r && r.ratio != null && r.ratio >= r.need;
+const edgePasses = (r?: LayerResult) => r?.edge == null || r.edge >= EDGE_NEED;
+const passes = (r?: LayerResult) => labelPasses(r) && edgePasses(r);
+const status = (r: LayerResult) => (passes(r) ? 'Passes AA' : labelPasses(r) ? `Edge needs ${EDGE_NEED} : 1` : `Needs ${r.need} : 1`);
 
 type Ink = BrandText['ink'];
 /** Black and white across the text, following the art behind each part of it. */
@@ -215,7 +221,7 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
         const el = els.current[id]!;
         px[id] = parseFloat(getComputedStyle(el).fontSize) * scale;
         need[id] = px[id]! >= 24 ? 3 : 4.5;
-        if (id === 'cta') continue;
+        // For the button this is the art around its shape, for its edge contrast
         const sample = sampleBehind(el);
         const h = (history[id] ??= []);
         if (sample) {
@@ -256,7 +262,8 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
           id === 'cta' ? ratio(luminance(hexRgb(btn.buttonText)), luminance(hexRgb(btn.button))) : live ? (f as Adaptive).ratio : worst(id, hexFor(id), scrim);
         const right = r.right - ob.left;
         const pin = right + 220 < ob.width ? { x: right + 10, y: r.top - ob.top + 2, below: false } : { x: r.left - ob.left, y: r.bottom - ob.top + 6, below: true };
-        next[id] = { ratio: value, need: need[id]!, px: px[id]!, pin, live };
+        const edge = id === 'cta' ? worst(id, btn.button, scrim) : undefined;
+        next[id] = { ratio: value, need: need[id]!, px: px[id]!, pin, live, edge };
       }
       setResults(next);
     };
@@ -272,6 +279,15 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
   const measured = layers.filter((id) => results[id]);
   const failing = measured.filter((id) => !passes(results[id]));
   const unmeasurable = measured.some((id) => results[id]?.ratio == null);
+  // The button's label is fine but its shape blends into the art: text color can't fix that
+  const edgeFail = layers.includes('cta') && labelPasses(results.cta) && !edgePasses(results.cta);
+  const textFailing = failing.filter((id) => !(id === 'cta' && edgeFail));
+  // Which checks fail on which placement, once per combination per visit (readings update every 350 ms)
+  const failingKey = [...failing.map((id) => (id === 'cta' && edgeFail ? 'button-edge' : id))].sort().join(',');
+  useEffect(() => {
+    if (failingKey && !unmeasurable) trackOnce(`${placement}:${failingKey}:${auto}`, 'Contrast failed', { placement, layers: failingKey });
+  }, [placement, failingKey, unmeasurable, auto]);
+  const edgeNote = edgeFail ? ` The button blends into the art (under ${EDGE_NEED} : 1 at its edge). Check only has ways to fix it.` : '';
   // Layers whose color auto-fix changed from your choice
   const own = (id: LayerId) => (id === 'subhead' ? c.soft : c.text);
   const recolored = layers.filter((id) => typeof colors[id] === 'string' && colors[id] !== own(id));
@@ -311,8 +327,12 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
                 className="glass glass-strong absolute flex items-center gap-1.5 rounded-full px-2 py-0.5 font-sans text-[12px] font-medium whitespace-nowrap text-graphite"
                 style={{ left: r.pin.x, top: r.pin.y }}
               >
-                <span className={`h-2 w-2 rounded-full ${ok ? 'bg-[#16794A]' : 'bg-[#A35A00]'}`} />
-                {r.ratio == null ? 'Not measured' : `${r.ratio.toFixed(1)} : 1 ${ok ? 'passes' : 'too low here'}`}
+                <span className={`h-2 w-2 rounded-full ${ok ? 'bg-pass' : 'bg-warn'}`} />
+                {r.ratio == null
+                  ? 'Not measured'
+                  : labelPasses(r) && !edgePasses(r)
+                    ? `Button edge ${r.edge!.toFixed(1)} : 1 too low here`
+                    : `${r.ratio.toFixed(1)} : 1 ${ok ? 'passes' : 'too low here'}`}
               </span>
             );
           })}
@@ -346,7 +366,7 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
                       </span>
                       <span className={active ? 'font-medium' : 'text-mid'}>{p.label}</span>
                       {active && measured.length > 0 && !unmeasurable && (
-                        <span className={`text-[12px] font-medium ${failing.length ? 'text-[#A35A00]' : 'text-[#16794A]'}`}>
+                        <span className={`text-[12px] font-medium ${failing.length ? 'text-warn' : 'text-pass'}`}>
                           {failing.length ? `${failing.length} to fix` : 'All text passes'}
                         </span>
                       )}
@@ -376,13 +396,13 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
                     const ok = passes(r);
                     return (
                       <li key={id} className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-graphite/10 py-2 text-[13px] sm:grid-cols-[10px_120px_minmax(0,1fr)_170px_120px] dock:grid-cols-[10px_minmax(0,1fr)_auto]!">
-                        <span className={`h-2 w-2 rounded-full ${!r ? 'bg-hair' : ok ? 'bg-[#16794A]' : 'bg-[#A35A00]'}`} />
+                        <span className={`h-2 w-2 rounded-full ${!r ? 'bg-hair' : ok ? 'bg-pass' : 'bg-warn'}`} />
                         <span className="font-medium">{LAYER_LABEL[id]}</span>
                         <span className="hidden text-mid sm:block dock:hidden!">
-                          {id === 'cta' ? 'On a solid button' : r ? `${colorName(id)} ${text.type}, ${Math.round(r.px)} px at full size` : ''}
+                          {id === 'cta' ? (r?.edge != null ? `Button edge ${r.edge.toFixed(1)} : 1 on the art` : 'On a solid button') : r ? `${colorName(id)} ${text.type}, ${Math.round(r.px)} px at full size` : ''}
                         </span>
                         <span className="hidden sm:block dock:hidden!">{r?.ratio != null ? `${r.ratio.toFixed(1)} : 1${id === 'cta' ? '' : r.live ? ' now' : ' at its lowest'}` : 'Measuring…'}</span>
-                        <span className={`font-medium ${ok ? 'text-[#16794A]' : 'text-[#A35A00]'}`}>{r?.ratio == null ? '' : ok ? 'Passes AA' : `Needs ${r.need} : 1`}</span>
+                        <span className={`font-medium ${ok ? 'text-pass' : 'text-warn'}`}>{r?.ratio == null ? '' : status(r)}</span>
                       </li>
                     );
                   })}
@@ -400,9 +420,9 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
                     {unmeasurable
                       ? 'Contrast needs WebGL2 to measure the art.'
                       : auto
-                        ? failing.length
-                          ? `${nameList(failing).replace(/^./, (m) => m.toUpperCase())} can't reach AA with text color alone on this art.`
-                          : `All text passes AA. ${changeNote}`
+                        ? (textFailing.length
+                            ? `${nameList(textFailing).replace(/^./, (m) => m.toUpperCase())} can't reach AA with text color alone on this art.`
+                            : `All text passes AA. ${changeNote}`) + edgeNote
                         : failing.length
                           ? `${failing.length} ${failing.length === 1 ? 'layer needs' : 'layers need'} work.`
                           : 'All text passes AA over the last 10 s of motion.'}

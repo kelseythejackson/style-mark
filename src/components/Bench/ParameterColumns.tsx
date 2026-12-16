@@ -2,6 +2,7 @@ import { CONTROL_BY_KEY, GROUPS, STYLES } from '../../engine/types';
 import { useGradientStore } from '../../store/useGradientStore';
 import { Heading } from '../ui';
 import { NeedleSlider } from './NeedleSlider';
+import { track } from '../../telemetry/analytics';
 
 export function ParameterColumns() {
   const style = useGradientStore((s) => s.params.style);
@@ -18,7 +19,10 @@ export function ParameterColumns() {
               <select
                 aria-label="Visual style"
                 value={style}
-                onChange={(e) => setParam('style', e.target.value as typeof style)}
+                onChange={(e) => {
+                  setParam('style', e.target.value as typeof style);
+                  track('Style chosen', { style: e.target.value });
+                }}
                 className="style-select rounded-md bg-graphite/[0.07] py-1 pr-7 pl-2.5 text-[13px] font-medium text-graphite outline-none hover:bg-graphite/[0.11] focus-visible:ring-2 focus-visible:ring-signal"
               >
                 {STYLES.map((o) => (

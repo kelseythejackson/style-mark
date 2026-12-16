@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { GradientParams } from '../engine/types';
 import { useGradientStore } from './useGradientStore';
+import { track } from '../telemetry/analytics';
 
 /**
  * Undo and redo for the look (colors, shape, light, motion, seed). Changes that arrive in a
@@ -33,6 +34,7 @@ export const useHistory = create<History>()((set, get) => ({
     const { past, future } = get();
     const prev = past.at(-1);
     if (!prev) return;
+    track('Undo');
     const current = useGradientStore.getState().params;
     set({ past: past.slice(0, -1), future: [current, ...future] });
     lastChange = 0; // the next edit after an undo is always its own step

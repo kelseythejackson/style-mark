@@ -3,6 +3,8 @@ import { cssBackground } from '../../engine/color';
 import { rendererHandle } from '../../engine/rendererHandle';
 import { GradientRenderer, type FrameRect } from '../../engine/runtime.js';
 import { useGradientStore } from '../../store/useGradientStore';
+import { track } from '../../telemetry/analytics';
+import { note, report } from '../../telemetry/monitoring';
 
 /** The full-bleed live art. `frame` is where the export crop sits on the stage (CSS px). */
 export function GradientCanvas({ frame }: { frame: FrameRect | null }) {
@@ -38,9 +40,15 @@ export function GradientCanvas({ frame }: { frame: FrameRect | null }) {
     let stuck = 0;
     const onLost = () => {
       setContext('lost');
-      stuck = window.setTimeout(() => setContext('stuck'), 4000);
+      note('WebGL context lost');
+      stuck = window.setTimeout(() => {
+        setContext('stuck');
+        report(new Error('WebGL context not restored within 4 s'), { area: 'renderer' });
+        track('Preview stalled');
+      }, 4000);
     };
     const onRestored = () => {
+      note('WebGL context restored');
       clearTimeout(stuck);
       setContext('ok');
     };

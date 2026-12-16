@@ -8,8 +8,11 @@ import { GradientCanvas } from './components/Stage/GradientCanvas';
 import { TopBar } from './components/Stage/TopBar';
 import type { FrameRect } from './engine/runtime.js';
 import { ASPECTS, PLACEMENTS } from './engine/types';
+import { handleHelpKey } from './components/Help/help';
+import { HelpPanel } from './components/Help/HelpPanel';
 import { handleHistoryKey } from './store/history';
 import { useGradientStore } from './store/useGradientStore';
+import { track } from './telemetry/analytics';
 
 const GAP = 16;
 /** Short landscape screens dock the panels to the right. Matches the `dock` variant in index.css. */
@@ -34,14 +37,29 @@ export default function App() {
 
   useEffect(() => {
     window.addEventListener('keydown', handleHistoryKey);
-    return () => window.removeEventListener('keydown', handleHistoryKey);
+    window.addEventListener('keydown', handleHelpKey);
+    return () => {
+      window.removeEventListener('keydown', handleHistoryKey);
+      window.removeEventListener('keydown', handleHelpKey);
+    };
   }, []);
+
+  // Count view switches, not the view the app opens on
+  const firstView = useRef(true);
+  useEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    track('View opened', { view });
+  }, [view]);
 
   // Open a share link: load its params, then clear the hash so a refresh keeps later edits.
   useEffect(() => {
     const shared = readHashParams();
     if (shared) {
       setParams(shared);
+      track('Share link opened');
       history.replaceState(null, '', location.pathname + location.search);
     }
   }, [setParams]);
@@ -114,6 +132,7 @@ export default function App() {
           {view === 'edit' && <EditBench />}
           {view === 'context' && <ContextView frame={frame} />}
           {view === 'outputs' && <OutputsSheet top={barBottom + 12} />}
+          <HelpPanel top={barBottom + 12} />
         </>
       )}
     </div>
