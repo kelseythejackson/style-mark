@@ -1,0 +1,131 @@
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/young-serif";
+@import "tailwindcss";
+
+/* Optical bench tokens (see the "Direction A: Optical bench" section in Figma) */
+@theme {
+  --color-bench: #e4e5e8;
+  --color-plate: #f7f7f8;
+  --color-graphite: #24262c;
+  --color-mid: #5d6069; /* secondary text: 5.2:1 on bench */
+  --color-scale: #8a8d96; /* decorative only, never body text */
+  --color-hair: #c9cbd1;
+  --color-seg: #d5d7dc;
+  --color-signal: #5847ff; /* the control you are adjusting */
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  background: #ffffff;
+  color: var(--color-graphite);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+/* Needle slider: hairline track, filled up to the value, with a thin needle.
+   Turns signal violet while you adjust it. --p is the value as a percentage. */
+.needle-range {
+  --fill: var(--color-graphite);
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.needle-range:focus-visible,
+.needle-range:active {
+  outline: none;
+  --fill: var(--color-signal);
+}
+.needle-range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--fill) var(--p), var(--color-hair) var(--p));
+}
+.needle-range::-moz-range-track {
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--fill) var(--p), var(--color-hair) var(--p));
+}
+.needle-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 3px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 1px;
+  background: var(--fill);
+}
+.needle-range::-moz-range-thumb {
+  width: 3px;
+  height: 14px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--fill);
+}
+.needle-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-signal) 22%, transparent);
+}
+.needle-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-signal) 22%, transparent);
+}
+
+/* Glass: the only surface that sits on the live art (top bar, bench, sheet, pins). */
+.glass {
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(30px) saturate(1.2);
+  backdrop-filter: blur(30px) saturate(1.2);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow: 0 8px 32px rgb(36 38 44 / 0.08);
+}
+.glass-strong {
+  background: rgb(255 255 255 / 0.82);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: rgb(247 247 248 / 0.95);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--color-plate);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* Native select with a quiet chevron, so it reads like the other bench controls */
+.style-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%2324262c' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+
+/* Start from: scrolls sideways without a scrollbar; the right edge fades to show there is more */
+.looks-row {
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+}
+.looks-row::-webkit-scrollbar {
+  display: none;
+}
