@@ -1,0 +1,13 @@
+{
+  "name": "Style Mark",
+  "short_name": "Style Mark",
+  "description": "Make a moving gradient from your brand colors.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e4e5e8",
+  "theme_color": "#e4e5e8",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
