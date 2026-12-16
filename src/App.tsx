@@ -8,7 +8,7 @@ import { GradientCanvas } from './components/Stage/GradientCanvas';
 import { TopBar } from './components/Stage/TopBar';
 import type { FrameRect } from './engine/runtime.js';
 import { ASPECTS, PLACEMENTS } from './engine/types';
-import { handleHelpKey } from './components/Help/help';
+import { handleAppKey, handleHelpKey } from './components/Help/help';
 import { HelpPanel } from './components/Help/HelpPanel';
 import { BrandStart } from './components/Start/BrandStart';
 import { handleHistoryKey } from './store/history';
@@ -43,7 +43,9 @@ export default function App() {
   useEffect(() => {
     window.addEventListener('keydown', handleHistoryKey);
     window.addEventListener('keydown', handleHelpKey);
+    window.addEventListener('keydown', handleAppKey);
     return () => {
+      window.removeEventListener('keydown', handleAppKey);
       window.removeEventListener('keydown', handleHistoryKey);
       window.removeEventListener('keydown', handleHelpKey);
     };

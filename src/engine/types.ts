@@ -289,10 +289,10 @@ export const GROUPS: { id: string; label: string; keys: Record<GradientStyle, Nu
 ];
 
 export const ASPECTS = [
-  { id: '16:9', w: 16, h: 9, label: '16:9' },
-  { id: 'og', w: 1200, h: 630, label: 'OG' },
-  { id: '1:1', w: 1, h: 1, label: '1:1' },
-  { id: '9:16', w: 9, h: 16, label: '9:16' },
+  { id: '16:9', w: 16, h: 9, label: 'Hero', title: 'Website hero, 16:9' },
+  { id: 'og', w: 1200, h: 630, label: 'Social', title: 'Social card and link preview, 1200 × 630' },
+  { id: '1:1', w: 1, h: 1, label: 'Square', title: 'Square post, 1:1' },
+  { id: '9:16', w: 9, h: 16, label: 'Story', title: 'Story, 9:16' },
 ] as const;
 
 export type AspectId = (typeof ASPECTS)[number]['id'];

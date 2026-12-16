@@ -201,14 +201,31 @@ export function OutputsSheet({ top }: { top: number }) {
           <h3 id="code-h" className="text-[15px] font-semibold">
             Embed code
           </h3>
-          <div role="tablist" aria-label="Code format" className="flex rounded-lg bg-graphite/[0.07] p-[3px]">
+          {/* Tabs: one stop in the Tab order, arrow keys (and Home, End) move between them */}
+          <div
+            role="tablist"
+            aria-label="Code format"
+            className="flex rounded-lg bg-graphite/[0.07] p-[3px]"
+            onKeyDown={(e) => {
+              const keys = Object.keys(TARGETS) as CodeTarget[];
+              const i = keys.indexOf(target);
+              const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: keys.length - 1 }[e.key];
+              if (next === undefined) return;
+              e.preventDefault();
+              const t = keys[(next + keys.length) % keys.length];
+              setTarget(t);
+              document.getElementById(`code-tab-${t}`)?.focus();
+            }}
+          >
             {(Object.keys(TARGETS) as CodeTarget[]).map((t) => (
               <button
                 key={t}
+                id={`code-tab-${t}`}
                 role="tab"
                 type="button"
                 aria-selected={target === t}
                 aria-controls="code-panel"
+                tabIndex={target === t ? 0 : -1}
                 onClick={() => setTarget(t)}
                 className={`rounded-md px-3 py-1 text-[13px] ${target === t ? 'bg-white font-medium' : 'text-mid hover:text-graphite'}`}
               >
@@ -217,7 +234,7 @@ export function OutputsSheet({ top }: { top: number }) {
             ))}
           </div>
         </div>
-        <pre id="code-panel" role="tabpanel" tabIndex={0} className="mt-3 max-h-56 overflow-auto rounded-lg bg-plate p-3 font-mono text-[11px] leading-relaxed text-mid">
+        <pre id="code-panel" role="tabpanel" aria-labelledby={`code-tab-${target}`} tabIndex={0} className="mt-3 max-h-56 overflow-auto rounded-lg bg-plate p-3 font-mono text-[11px] leading-relaxed text-mid">
           {code}
         </pre>
         <div className="mt-3 flex flex-wrap gap-2">

@@ -21,9 +21,41 @@
       content="Turn 3–5 brand colors into a flowing gradient, check that your text stays readable on it, then export PNGs or drop-in code."
     />
     <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Brand Gradient",
+        "description": "Turn 3–5 brand colors into a flowing gradient, check that your text stays readable on it (WCAG AA), then export PNGs or drop-in code.",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and WebGL 2",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+    <style>
+      /* Shown only if the app is slow to start */
+      #static-intro { opacity: 0; animation: intro-in 0.4s ease 1.5s forwards; }
+      @keyframes intro-in { to { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Read by search engines and link previews. React replaces it when the app starts; it only fades in if that is slow. -->
+    <div id="root">
+      <main id="static-intro" style="max-width: 36rem; margin: 15vh auto; padding: 0 24px; font-family: system-ui, sans-serif; color: #24262c; line-height: 1.5">
+        <h1 style="font-size: 24px">Brand Gradient</h1>
+        <p>
+          Make a flowing, animated gradient from 3 to 5 brand colors. Pick a style (silk ribbons, soft mesh, liquid, ripples or
+          particles), set the mood, and the art updates as you go.
+        </p>
+        <p>
+          Check it in context: your headline and button sit on the art with a WCAG AA contrast reading for each, and one switch keeps
+          dark text readable anywhere on it.
+        </p>
+        <p>Export PNGs for a website hero, social card, square post and story, or copy code that draws the gradient live: a React component, a web component or plain CSS.</p>
+        <p>Free, with no sign-up. Your colors and images stay in your browser.</p>
+      </main>
+    </div>
     <noscript>
       <main style="max-width: 36rem; margin: 15vh auto; padding: 0 24px; font-family: system-ui, sans-serif; color: #24262c; line-height: 1.5">
         <h1 style="font-size: 24px">Brand Gradient</h1>

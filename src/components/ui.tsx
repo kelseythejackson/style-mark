@@ -29,7 +29,7 @@ export function Segmented<T extends string>({
   compact = false,
 }: {
   label: string;
-  options: readonly { id: T; label: string }[];
+  options: readonly { id: T; label: string; title?: string }[];
   value: T;
   onChange: (v: T) => void;
   /** On glass: a translucent track instead of the solid bench grey. */
@@ -43,6 +43,7 @@ export function Segmented<T extends string>({
           key={o.id}
           type="button"
           aria-pressed={value === o.id}
+          title={o.title}
           onClick={() => onChange(o.id)}
           className={`rounded-md text-[13px] transition-colors ${compact ? 'px-2 py-0.5' : 'px-3 py-1.5'} ${
             value === o.id ? 'bg-white font-medium text-graphite shadow-[0_1px_2px_rgb(0_0_0/0.06)]' : 'text-mid hover:text-graphite'

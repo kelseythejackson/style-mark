@@ -78,13 +78,16 @@ const TERMS: { group: string; items: [string, string][] }[] = [
   },
   {
     group: 'Frames',
-    items: [['16:9 · OG · 1:1 · 9:16', 'The shape the stage previews: website hero, link preview (1200 × 630), square post and story. Downloads come in every shape either way.']],
+    items: [['Hero · Social · Square · Story', 'The shape the stage previews: a 16:9 website hero, a 1200 × 630 social card or link preview, a 1:1 square post and a 9:16 story. Downloads come in every shape either way.']],
   },
 ];
 
 const SHORTCUTS: [string, string][] = [
   [`${MOD}Z`, 'Undo'],
   [MAC ? `Shift ${MOD}Z` : 'Ctrl+Y', 'Redo'],
+  ['Space', 'Play or pause'],
+  ['S', 'Shuffle'],
+  ['1 · 2 · 3', 'Edit, In context, Outputs'],
   ['?', 'Open or close Help'],
   ['Esc', 'Close Help or a menu, or undo a color you are typing'],
 ];
