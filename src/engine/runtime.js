@@ -251,14 +251,31 @@ export class GradientRenderer {
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL2 unavailable');
     this.gl = gl;
-    const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'Program link failed');
-    gl.useProgram(prog);
-    this.loc = {};
-    for (const n of UNIFORMS) this.loc[n] = gl.getUniformLocation(prog, n);
+    this.lost = false;
+    this.setup();
+
+    // The GPU can drop the context (driver reset, memory pressure, too many contexts).
+    // preventDefault() asks the browser to restore it; then the program is rebuilt and drawing resumes.
+    this.onLost = (e) => {
+      e.preventDefault();
+      this.lost = true;
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.last = 0;
+    };
+    this.onRestored = () => {
+      this.lost = false;
+      try {
+        this.setup();
+      } catch {
+        this.lost = true; // still unusable: stay idle rather than throw from an event handler
+        return;
+      }
+      if (this.playing) this.start();
+      else { this.resize(); this.draw(); }
+    };
+    canvas.addEventListener('webglcontextlost', this.onLost);
+    canvas.addEventListener('webglcontextrestored', this.onRestored);
 
     // Redraw on resize while paused; skip frames while scrolled off-screen.
     if (typeof ResizeObserver === 'function') {
@@ -269,6 +286,19 @@ export class GradientRenderer {
       this.io = new IntersectionObserver((entries) => { this.visible = entries[entries.length - 1].isIntersecting; });
       this.io.observe(canvas);
     }
+  }
+
+  /** Compile and link the shader program; runs again after a lost context is restored. */
+  setup() {
+    const gl = this.gl;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'Program link failed');
+    gl.useProgram(prog);
+    this.loc = {};
+    for (const n of UNIFORMS) this.loc[n] = gl.getUniformLocation(prog, n);
   }
 
   /**
@@ -304,6 +334,7 @@ export class GradientRenderer {
   }
 
   draw() {
+    if (this.lost) return;
     const { gl, loc, params: P, canvas } = this;
     const cols = new Float32Array(15);
     P.colors.slice(0, 5).forEach((hex, i) => cols.set(hexToLinear(hex), i * 3));
@@ -347,7 +378,7 @@ export class GradientRenderer {
   start() {
     this.resize();
     this.draw();
-    if (!this.playing || this.reducedMotion || this.raf) return; // reduced motion: static frame only
+    if (!this.playing || this.reducedMotion || this.raf || this.lost) return; // reduced motion: static frame only
     const frameMs = 1000 / this.opts.fps;
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
@@ -372,6 +403,9 @@ export class GradientRenderer {
     this.stop();
     if (this.ro) this.ro.disconnect();
     if (this.io) this.io.disconnect();
+    // Release the context on purpose: without the listeners, nothing tries to restore it.
+    this.canvas.removeEventListener('webglcontextlost', this.onLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     const ext = this.gl.getExtension('WEBGL_lose_context');
     if (ext) ext.loseContext();
   }

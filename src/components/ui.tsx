@@ -1,5 +1,5 @@
-import { useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
-import { isHex } from '../engine/types';
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { parseColor } from '../engine/color';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'quiet' | 'text'; ref?: Ref<HTMLButtonElement> };
 
@@ -55,29 +55,79 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Hex text field that keeps a draft while typing and commits valid values on Enter or blur. */
-export function HexField({ value, onCommit, label, className = '' }: { value: string; onCommit: (hex: string) => void; label: string; className?: string }) {
+/**
+ * Color text field. Keeps a draft while typing and commits on Enter or blur.
+ * Accepts #RRGGBB, #RGB, rgb(), hsl() and CSS names (see parseColor), and shows them as hex.
+ * A draft it can't read is kept, not thrown away: the field is marked invalid and reports it
+ * through `onInvalid` so the parent can say what is wrong. Escape goes back to the last good value.
+ */
+export function HexField({
+  value,
+  onCommit,
+  label,
+  className = '',
+  errorId,
+  onInvalid,
+}: {
+  value: string;
+  onCommit: (hex: string) => void;
+  label: string;
+  className?: string;
+  /** id of the element that explains the error, linked with aria-describedby while invalid. */
+  errorId?: string;
+  onInvalid?: (invalid: boolean) => void;
+}) {
   const [draft, setDraft] = useState(value);
   const [synced, setSynced] = useState(value);
+  const [invalid, setInvalid] = useState(false);
+  // A new value from elsewhere (color picker, undo, a loaded look) replaces any draft, valid or not.
   if (value !== synced) {
     setSynced(value);
     setDraft(value);
+    setInvalid(false);
   }
+  // Tell the parent when validity changes, and clear it if this field goes away while invalid.
+  const report = useRef(onInvalid);
+  useLayoutEffect(() => {
+    report.current = onInvalid;
+  });
+  useEffect(() => {
+    report.current?.(invalid);
+    return () => {
+      if (invalid) report.current?.(false);
+    };
+  }, [invalid]);
+
   const commit = () => {
-    const v = (draft.startsWith('#') ? draft : `#${draft}`).toLowerCase();
-    if (isHex(v)) onCommit(v);
-    else setDraft(value);
+    const v = parseColor(draft);
+    if (v) {
+      setInvalid(false);
+      setDraft(v);
+      if (v !== value) onCommit(v);
+    } else setInvalid(true);
+  };
+  const revert = () => {
+    setDraft(value);
+    setInvalid(false);
   };
   return (
     <input
-      value={draft.toUpperCase()}
+      value={/^#?[0-9a-f]*$/i.test(draft) ? draft.toUpperCase() : draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        else if (e.key === 'Escape') revert();
+      }}
       aria-label={label}
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? errorId : undefined}
       spellCheck={false}
-      maxLength={7}
-      className={`rounded bg-transparent text-[12px] font-medium outline-none hover:bg-plate focus:bg-plate focus:ring-2 focus:ring-signal ${className}`}
+      autoComplete="off"
+      maxLength={40}
+      className={`rounded text-[12px] font-medium outline-none focus:ring-2 ${
+        invalid ? 'bg-white text-error ring-[1.5px] ring-error focus:ring-error' : 'bg-transparent hover:bg-plate focus:bg-plate focus:ring-signal'
+      } ${className}`}
     />
   );
 }

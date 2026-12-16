@@ -10,6 +10,36 @@ export function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
+let probe: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Read a color the way people paste it: #RRGGBB, #RGB, the same without "#",
+ * rgb(…), hsl(…) or a CSS color name. Returns lowercase #rrggbb, or null when it
+ * isn't an opaque color. Non-hex forms are resolved by the browser's own CSS parser.
+ */
+export function parseColor(input: string): string | null {
+  const s = input.trim().toLowerCase();
+  if (!s) return null;
+  const hex = s.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if (hex) {
+    const h = hex[1];
+    return `#${h.length === 3 ? [...h].map((c) => c + c).join('') : h}`;
+  }
+  if (typeof document === 'undefined') return null;
+  probe ??= document.createElement('canvas').getContext('2d');
+  if (!probe) return null;
+  // Two different sentinels: an invalid value leaves fillStyle unchanged, so it can't match both.
+  const read = (sentinel: string) => {
+    probe!.fillStyle = sentinel;
+    probe!.fillStyle = s;
+    return probe!.fillStyle;
+  };
+  const a = read('#000000');
+  const b = read('#ffffff');
+  // Opaque colors come back as #rrggbb; translucent ones as rgba(…), which a gradient stop can't use.
+  return a === b && typeof a === 'string' && a.startsWith('#') ? a : null;
+}
+
 export const randomHex = () => hslToHex(Math.random() * 360, 0.65 + Math.random() * 0.3, 0.5 + Math.random() * 0.2);
 
 /** Small deterministic PRNG so the CSS fallback is stable per seed. */

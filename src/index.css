@@ -12,6 +12,7 @@
   --color-hair: #c9cbd1;
   --color-seg: #d5d7dc;
   --color-signal: #5847ff; /* the control you are adjusting */
+  --color-error: #b3261e; /* invalid input: 6.5:1 on white, 5.2:1 on bench */
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 

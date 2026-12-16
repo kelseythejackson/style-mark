@@ -68,6 +68,8 @@ export declare class GradientRenderer {
   setFrame(frame: FrameRect | null): void;
   playing: boolean;
   readonly reducedMotion: boolean;
+  /** True while the GPU has dropped the WebGL context; drawing resumes on its own once it is restored. */
+  readonly lost: boolean;
   setParams(p: Partial<GradientParams>): void;
   setPlaying(on: boolean): void;
   start(): void;

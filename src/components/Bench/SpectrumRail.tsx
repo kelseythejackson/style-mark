@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { MAX_COLORS, MIN_COLORS } from '../../engine/types';
 import { useGradientStore } from '../../store/useGradientStore';
 import { HexField, Heading } from '../ui';
 
 /** Stops sit this far in from each end, so their labels never overhang the rail. */
 const INSET = 40;
+const ERROR_ID = 'palette-error';
+type Field = number | 'bg';
+
 const at = (i: number, n: number) => `calc(${INSET}px + (100% - ${INSET * 2}px) * ${n > 1 ? i / (n - 1) : 0.5})`;
 
 function StopAction({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: string }) {
@@ -29,6 +33,22 @@ export function SpectrumRail() {
   const { setColor, addColor, removeColor, moveColor, setParam } = useGradientStore();
   const n = colors.length;
   const rail = `linear-gradient(90deg, ${colors.map((c, i) => `${c} ${at(i, n)}`).join(', ')})`;
+  // Fields holding text that isn't a color: 'bg' for the background, else the color's index.
+  const [invalid, setInvalid] = useState<ReadonlySet<Field>>(new Set());
+  const track = (f: Field) => (bad: boolean) =>
+    setInvalid((s) => {
+      if (s.has(f) === bad) return s;
+      const next = new Set(s);
+      if (bad) next.add(f);
+      else next.delete(f);
+      return next;
+    });
+  const names = [...invalid]
+    .sort((a, b) => (a === 'bg' ? -1 : b === 'bg' ? 1 : a - b))
+    .map((f) => (f === 'bg' ? 'Background' : `Color ${f + 1}`));
+  const errorText = names.length
+    ? `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} aren't` : `${names[0]} isn't`} a color. Try #7B61FF, #7BF, rgb(123 97 255) or coral. Esc undoes it.`
+    : '';
 
   return (
     <section aria-labelledby="palette-h">
@@ -43,7 +63,14 @@ export function SpectrumRail() {
                 <input type="color" value={background} onChange={(e) => setParam('background', e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
               </label>
               <span className="text-mid">Background</span>
-              <HexField value={background} onCommit={(v) => setParam('background', v)} label="Background hex value" className="w-[72px] px-1 py-0.5 text-[13px]" />
+              <HexField
+                value={background}
+                onCommit={(v) => setParam('background', v)}
+                label="Background color value"
+                errorId={ERROR_ID}
+                onInvalid={track('bg')}
+                className="w-[72px] px-1 py-0.5 text-[13px]"
+              />
             </div>
           ) : (
             <span className="text-[13px] text-mid">{style === 'mesh' ? 'The first color is the base' : 'Troughs to crests; the last is the haze'}</span>
@@ -79,7 +106,14 @@ export function SpectrumRail() {
                   className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </label>
-              <HexField value={c} onCommit={(v) => setColor(i, v)} label={`Color ${i + 1} hex value`} className="mt-3 w-[72px] px-1 py-0.5 text-center" />
+              <HexField
+                value={c}
+                onCommit={(v) => setColor(i, v)}
+                label={`Color ${i + 1} value`}
+                errorId={ERROR_ID}
+                onInvalid={track(i)}
+                className="mt-3 w-[72px] px-1 py-0.5 text-center"
+              />
               {/* Per-color actions appear on hover or keyboard focus, so the rail stays clean */}
               <div className="mt-0.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                 <StopAction label={`Move color ${i + 1} left`} onClick={() => moveColor(i, -1)} disabled={i === 0}>
@@ -96,6 +130,10 @@ export function SpectrumRail() {
           ))}
         </ol>
       </div>
+      {/* Always in the DOM so screen readers announce the message when it appears */}
+      <p id={ERROR_ID} aria-live="polite" className="-mt-2 text-[12px] leading-4 font-medium text-error empty:hidden">
+        {errorText}
+      </p>
 
     </section>
   );

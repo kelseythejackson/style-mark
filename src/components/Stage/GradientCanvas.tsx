@@ -11,6 +11,8 @@ export function GradientCanvas({ frame }: { frame: FrameRect | null }) {
   const box = useRef<HTMLDivElement>(null);
   const renderer = useRef<GradientRenderer | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Graphics context state: 'lost' while the browser restores it, 'stuck' if that takes too long. */
+  const [context, setContext] = useState<'ok' | 'lost' | 'stuck'>('ok');
 
   useEffect(() => {
     // Create the canvas per mount: a canvas whose context was lost can't get a fresh one,
@@ -32,7 +34,22 @@ export function GradientCanvas({ frame }: { frame: FrameRect | null }) {
       // oxlint-disable-next-line react/set-state-in-effect
       setFailed(true);
     }
+    // The renderer restores itself after a lost context; this only tells the user what is happening.
+    let stuck = 0;
+    const onLost = () => {
+      setContext('lost');
+      stuck = window.setTimeout(() => setContext('stuck'), 4000);
+    };
+    const onRestored = () => {
+      clearTimeout(stuck);
+      setContext('ok');
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
     return () => {
+      clearTimeout(stuck);
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
       r?.destroy();
       canvas.remove();
       if (rendererHandle.current === r) rendererHandle.current = null;
@@ -46,11 +63,22 @@ export function GradientCanvas({ frame }: { frame: FrameRect | null }) {
 
   return (
     <div ref={box} className="absolute inset-0" style={{ background: cssBackground(params) }}>
-      {failed && (
-        <p className="absolute top-20 left-1/2 -translate-x-1/2 rounded bg-black/60 px-2 py-1 text-xs text-white">
-          WebGL2 unavailable. Showing the static CSS fallback.
-        </p>
-      )}
+      <div role="status" aria-live="polite" className="absolute top-20 left-1/2 z-[15] w-max max-w-[calc(100vw-32px)] -translate-x-1/2">
+        {failed && (
+          <p className="glass glass-strong rounded-lg px-3 py-2 text-[13px]">
+            This browser can't draw the moving gradient, so you're seeing a still version. PNG export needs a browser with WebGL2.
+          </p>
+        )}
+        {context === 'lost' && <p className="glass glass-strong rounded-lg px-3 py-2 text-[13px]">The graphics card reset. Restoring the preview…</p>}
+        {context === 'stuck' && (
+          <p className="glass glass-strong flex items-center gap-3 rounded-lg py-1.5 pr-1.5 pl-3 text-[13px]">
+            The preview stopped after a graphics reset. Your look is saved.
+            <button type="button" onClick={() => location.reload()} className="rounded-md bg-graphite px-3 py-1 font-medium text-white hover:bg-black">
+              Reload
+            </button>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
