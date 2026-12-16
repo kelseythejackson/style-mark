@@ -16,10 +16,14 @@ unreleased work, so none of them leave the browser:
 - Sentry collects no user info, IP-derived identity, cookies, headers, query strings or local
   variables. No session replay and no performance tracing.
 
-Plausible sets no cookies and stores nothing on the device, so no consent banner is needed. Check
-this against your own legal requirements.
+Umami sets no cookies and stores nothing on the device, so no consent banner is needed. Check
+this against your own legal requirements. The app posts events straight to Umami's `/api/send`
+instead of loading Umami's script, so no third-party code runs on the page; the full request is in
+`src/telemetry/analytics.ts`. Visits from `localhost` and automated browsers aren't counted.
 
-## Analytics events (Plausible)
+## Analytics events (Umami)
+
+Each visit also sends one page view (path only).
 
 | Event | Props | Question it answers |
 | --- | --- | --- |
@@ -36,8 +40,15 @@ this against your own legal requirements.
 | Help opened | | Is Help needed, and how often? |
 | Preview stalled | | How often does WebGL fail to recover? |
 
-In Plausible, add each event name under **Site settings > Goals > Custom event**, and add the prop
-names under **Custom properties**, or the dashboard won't show them.
+Umami shows custom events and their properties under **Events** with no setup.
+
+### Free plan limits
+
+Umami Cloud's free Hobby plan covers one website, 100K events a month and six months of data
+(checked December 2026). Each stored event property also counts as an event, so an export with
+`format` and `size` costs three. Collection pauses for the rest of the month at the limit; the app
+itself is unaffected. If that gets close, drop props you don't use from `Events` in
+`analytics.ts`, or self-host Umami and set `VITE_UMAMI_HOST`.
 
 ## Error reports (Sentry)
 
@@ -49,11 +60,7 @@ names under **Custom properties**, or the dashboard won't show them.
 
 ### Source maps
 
-CI uploads source maps on pushes to `main` when these are set in the GitHub repository
-(**Settings > Secrets and variables > Actions**):
-
-- Variables: `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `PLAUSIBLE_DOMAIN`
-- Secret: `SENTRY_AUTH_TOKEN` (an organization token with the release and source map scopes)
-
-The maps are deleted from `dist` after upload, so they are never served. Your host must build with
-the same `VITE_` variables if it builds the site itself rather than deploying CI's output.
+The Cloudflare Pages build uploads source maps to Sentry when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`
+and `SENTRY_PROJECT` are set there (see [deploy-cloudflare.md](deploy-cloudflare.md)), then deletes
+them from `dist` so they are never served. The release is the deployed commit, so each error points
+at the code that was live. CI builds without any of these and uploads nothing.

@@ -35,18 +35,15 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # `build` runs `tsc -b` first, so this is the typecheck too.
-      # On main, if the Sentry variables and secret are set, it also uploads source maps to Sentry
-      # (then deletes them from dist). Without them, or on pull requests, nothing is uploaded.
+      # `build` runs `tsc -b` first, so this is the typecheck too. Deploys are built by Cloudflare
+      # Pages, which has the analytics and Sentry settings; this build has none and sends nothing.
       - name: Typecheck and build
         run: npm run build
-        env:
-          VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
-          VITE_SENTRY_RELEASE: ${{ github.sha }}
-          VITE_PLAUSIBLE_DOMAIN: ${{ vars.PLAUSIBLE_DOMAIN }}
-          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
-          SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
+
+      - name: Check generated security headers
+        run: |
+          grep -q "frame-ancestors 'none'" dist/_headers
+          grep -q "Content-Security-Policy" dist/_headers
 
       - name: Audit shipped dependencies
         run: npm audit --omit=dev --audit-level=high

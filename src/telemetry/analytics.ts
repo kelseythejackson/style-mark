@@ -1,12 +1,15 @@
-import { init, track as send } from '@plausible-analytics/tracker';
 import { safeProps, stripUrl, type EventProps } from './privacy';
 
 /**
- * Product analytics with Plausible: cookieless, no personal data, so no consent banner.
- * Off unless VITE_PLAUSIBLE_DOMAIN is set at build time; in development events go to the console.
+ * Product analytics with Umami: cookieless, no personal data, so no consent banner.
+ * Off unless VITE_UMAMI_WEBSITE_ID is set at build time; in development events go to the console.
+ *
+ * Events are posted straight to Umami's /api/send rather than through Umami's tracker script,
+ * so the page loads no third-party code and every field sent is listed here.
  */
-const DOMAIN = import.meta.env.VITE_PLAUSIBLE_DOMAIN as string | undefined;
-const ENDPOINT = import.meta.env.VITE_PLAUSIBLE_ENDPOINT as string | undefined;
+const WEBSITE = import.meta.env.VITE_UMAMI_WEBSITE_ID as string | undefined;
+/** Umami Cloud by default; set to your own instance's URL if you self-host. */
+const HOST = ((import.meta.env.VITE_UMAMI_HOST as string | undefined) || 'https://gateway.umami.is').replace(/\/$/, '');
 let on = false;
 
 /** Every event the app sends, with its props. Props are labels and counts only, never colors or text. */
@@ -26,16 +29,38 @@ export type Events = {
   'Preview stalled': undefined;
 };
 
-export function initAnalytics() {
-  if (!DOMAIN || on) return;
-  init({
-    domain: DOMAIN,
-    ...(ENDPOINT ? { endpoint: ENDPOINT } : {}),
-    // The hash can hold a share link's whole look; the query is never needed
-    transformRequest: (p) => ({ ...p, u: stripUrl(p.u), r: p.r ? stripUrl(p.r) : p.r }),
-    bindToWindow: false,
+/** Local and automated visits would skew the numbers, as Umami's own tracker also avoids. */
+const ignored = () => /^localhost$|^127(\.\d+){0,2}\.\d+$|^\[::1?\]$/.test(location.hostname) || location.protocol === 'file:' || navigator.webdriver;
+
+/** One request to Umami. Pageviews are events without a name. */
+function send(name?: string, data?: EventProps) {
+  const payload = {
+    website: WEBSITE,
+    hostname: location.hostname,
+    language: navigator.language,
+    screen: `${screen.width}x${screen.height}`,
+    title: document.title,
+    // Path only: the hash holds a share link's whole look, and the query is never needed
+    url: stripUrl(location.pathname),
+    referrer: document.referrer ? stripUrl(document.referrer) : '',
+    ...(name ? { name, data } : {}),
+  };
+  // keepalive lets an event sent just before the tab closes still arrive
+  fetch(`${HOST}/api/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'event', payload }),
+    keepalive: true,
+    credentials: 'omit',
+  }).catch(() => {
+    // Analytics must never break the app
   });
+}
+
+export function initAnalytics() {
+  if (!WEBSITE || on || ignored()) return;
   on = true;
+  send(); // the page view
 }
 
 export function track<E extends keyof Events>(event: E, ...[props]: Events[E] extends undefined ? [] : [Events[E]]) {
@@ -44,11 +69,7 @@ export function track<E extends keyof Events>(event: E, ...[props]: Events[E] ex
     if (import.meta.env.DEV && import.meta.env.MODE !== 'test') console.debug('[analytics]', event, p ?? '');
     return;
   }
-  try {
-    send(event, { props: p });
-  } catch {
-    // Analytics must never break the app
-  }
+  send(event, p);
 }
 
 /** Track an event at most once per page load per key, for states that persist (like a failing check). */
