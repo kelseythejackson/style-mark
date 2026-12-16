@@ -18,6 +18,7 @@ The live art runs edge to edge. Panels are glass on top of it; the art never mov
   - **Mesh**: soft, full-bleed color fields.
   - **Flow**: a moving liquid surface (swells, chop, tilt toward a hazy horizon).
   - **Ripple**: rings spreading from one to three drops.
+  - **Particles**: shiny beads orbiting a tilted ring, packed into a clump on one side and thinning out on the other. Density, Bead size and Scatter shape the ring, Tilt leans it back, and it draws over its own background color.
 
   Flow and Ripple color the surface from troughs (first color) to crests, and the last color is the horizon haze. The lightly veiled area outside the frame is not exported.
 - **In context**: the frame becomes a placement (website hero, social card, square post, story) with your brand text on the live art. Each text layer gets a WCAG contrast reading, taken from the pixels behind it and reported as its lowest over the last 10 s of motion. Large text (24 px and up at full export size) needs 3 : 1, other text 4.5 : 1. **Fix automatically** (the default) keeps every layer passing: for each layer it keeps your text color if it reads, else tries a stronger one (black or white), then the opposite color. When the art behind a layer is both too dark for black and too light for white, the layer switches between black and white across the text, following the art behind each part of it live, so every part passes. It never adds a background. **Check only** shows the raw readings with manual fixes (a scrim, or the other text color).

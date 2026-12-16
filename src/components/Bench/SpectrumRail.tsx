@@ -61,7 +61,9 @@ export function SpectrumRail() {
 
   // "Black text safe" lifts colors darker than its floor; say which, and what they become.
   const shown = colors.map((c) => (textSafe ? liftForText(c) : c));
-  const shownBg = textSafe && style === 'ribbon' ? liftForText(background) : background;
+  // Ribbon, voxel and particles draw over a background color of their own
+  const usesBg = style === 'ribbon' || style === 'voxel' || style === 'particles';
+  const shownBg = textSafe && usesBg ? liftForText(background) : background;
   const lifted = [
     ...(shownBg !== background ? [{ name: 'Background', brand: background, shown: shownBg }] : []),
     ...colors.flatMap((c, i) => (shown[i] !== c ? [{ name: `Color ${i + 1}`, brand: c, shown: shown[i] }] : [])),
@@ -91,7 +93,7 @@ export function SpectrumRail() {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="flex items-center gap-5">
           <Heading id="palette-h">Palette</Heading>
-          {style === 'ribbon' ? (
+          {usesBg ? (
             <div className="flex items-center gap-2 text-[13px]">
               <label className="relative block h-5 w-5 cursor-pointer rounded ring-1 ring-hair focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal" style={{ background: split(background, shownBg) }}>
                 <span className="sr-only">Background color</span>

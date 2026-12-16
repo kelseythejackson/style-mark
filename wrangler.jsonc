@@ -1,0 +1,12 @@
+// Cloudflare Workers: serves the built app from dist/ as static assets, with no Worker script.
+// "name" must match the Worker's name in the Cloudflare dashboard, or the build fails.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "brand-gradient",
+  "compatibility_date": "2026-12-16",
+  "assets": {
+    "directory": "./dist",
+    // Any unknown path loads the app instead of a 404
+    "not_found_handling": "single-page-application"
+  }
+}

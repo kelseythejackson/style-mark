@@ -60,7 +60,7 @@ itself is unaffected. If that gets close, drop props you don't use from `Events`
 
 ### Source maps
 
-The Cloudflare Pages build uploads source maps to Sentry when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`
+The Cloudflare build uploads source maps to Sentry when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`
 and `SENTRY_PROJECT` are set there (see [deploy-cloudflare.md](deploy-cloudflare.md)), then deletes
 them from `dist` so they are never served. The release is the deployed commit, so each error points
 at the code that was live. CI builds without any of these and uploads nothing.

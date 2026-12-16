@@ -25,7 +25,7 @@ export function ParameterColumns() {
                 }}
                 className="style-select rounded-md bg-graphite/[0.07] py-1 pr-7 pl-2.5 text-[13px] font-medium text-graphite outline-none hover:bg-graphite/[0.11] focus-visible:ring-2 focus-visible:ring-signal"
               >
-                {STYLES.map((o) => (
+                {STYLES.filter((o) => !o.hidden || o.id === style).map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.label}
                   </option>

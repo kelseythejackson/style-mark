@@ -1,12 +1,14 @@
-export type GradientStyle = 'ribbon' | 'mesh' | 'flow' | 'ripple';
+export type GradientStyle = 'ribbon' | 'mesh' | 'flow' | 'ripple' | 'voxel' | 'particles';
 
 export type GradientParams = {
   /** ribbon: twisting bands of light over a background. mesh: soft full-bleed color fields.
-   *  flow: a moving liquid surface. ripple: rings spreading across a surface. */
+   *  flow: a moving liquid surface. ripple: rings spreading across a surface.
+   *  voxel: a cube of small cubes wearing away at one corner;
+   *  particles: shaded beads orbiting a tilted ring, clumped on one side. */
   style: GradientStyle;
   /** 3–5 hex colors (#rrggbb). Ribbon: run across each band. Mesh: the first is the base layer. */
   colors: string[];
-  /** Ribbon only: background color behind the bands. */
+  /** Ribbon, voxel and particles: background color behind the art. */
   background: string;
   /** Ribbon only: band width, 0.05–0.6. */
   width: number;
@@ -28,12 +30,26 @@ export type GradientParams = {
   drops: number;
   /** Flow and ripple: how deep the surface looks, 0–1.5. */
   relief: number;
-  /** Flow and ripple: camera tilt toward a horizon, 0 (straight down) – 1. */
+  /** Flow and ripple: camera tilt toward a horizon, 0 (straight down) – 1; particles: how far the ring leans back. */
   tilt: number;
-  /** Flow and ripple: highlights and soap-film color shift on slopes, 0–1. */
+  /** Flow and ripple: highlights and soap-film color shift on slopes, 0–1; particles: the beads' shine. */
   sheen: number;
   /** Flow only: fine chop on the surface, 0–1. */
   detail: number;
+  /** Voxel only: cubes along each edge, 4–20. */
+  grid: number;
+  /** Voxel only: how far the top corner has worn away, 0–1. */
+  breakup: number;
+  /** Voxel only: how much the blocks move: push out of and sink into the faces, and how far broken-off pieces float, 0–1. */
+  drift: number;
+  /** Voxel only: gap between the small cubes, 0–0.4 of a cube. */
+  gap: number;
+  /** Particles only: how many beads, 0–1. */
+  density: number;
+  /** Particles only: bead size, 0–1. */
+  bead: number;
+  /** Particles only: how loosely beads spread on the thin side of the ring, 0–1. */
+  scatter: number;
   /** Lift anything too dark so dark text (#1B1E2B) passes WCAG AA anywhere on the art. Default true. */
   textSafe?: boolean;
   /** Time multiplier, 0–2. */
@@ -46,7 +62,7 @@ export type GradientParams = {
   angle: number;
   /** Mesh only: domain-warp strength, 0–1.5. */
   intensity: number;
-  /** Mesh and flow: pattern scale, 0.3–3. Higher = smaller shapes. */
+  /** Mesh and flow: pattern scale; voxel and particles: how small the shape sits in the frame. 0.3–3. Higher = smaller shapes. */
   scale: number;
   /** Picks a different region of the noise field. */
   seed: number;

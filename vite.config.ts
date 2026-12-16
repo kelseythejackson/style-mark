@@ -57,7 +57,7 @@ function sentryCspReportUri(dsn: string | undefined) {
 }
 
 /**
- * Response headers for Cloudflare Pages, written to dist/_headers at build time so the
+ * Response headers for Cloudflare (Workers static assets and Pages read the same file), written to dist/_headers at build time so the
  * header policy always matches the <meta> one. Headers a <meta> tag can't set
  * (frame-ancestors, violation reports, the rest) only exist here.
  *
@@ -94,9 +94,10 @@ export default defineConfig(({ mode }) => {
   const umami = env.VITE_UMAMI_WEBSITE_ID ? (origin(env.VITE_UMAMI_HOST) ?? 'https://gateway.umami.is') : undefined
   const sentry = origin(env.VITE_SENTRY_DSN)
   const policy = csp([...new Set([umami, sentry].filter((o): o is string => Boolean(o)))])
-  // On Cloudflare Pages, tie errors to the deployed commit and tell production from preview deploys
-  const release = env.VITE_SENTRY_RELEASE || env.CF_PAGES_COMMIT_SHA || ''
-  const environment = env.VITE_SENTRY_ENVIRONMENT || (env.CF_PAGES_BRANCH ? (env.CF_PAGES_BRANCH === 'main' ? 'production' : 'preview') : '')
+  // On Cloudflare (Workers Builds, or Pages), tie errors to the deployed commit and tell production from previews
+  const release = env.VITE_SENTRY_RELEASE || env.WORKERS_CI_COMMIT_SHA || env.CF_PAGES_COMMIT_SHA || ''
+  const branch = env.WORKERS_CI_BRANCH || env.CF_PAGES_BRANCH
+  const environment = env.VITE_SENTRY_ENVIRONMENT || (branch ? (branch === 'main' ? 'production' : 'preview') : '')
   // Source maps go to Sentry from the deploy build (needs SENTRY_AUTH_TOKEN), then are deleted so they're never served
   const uploadMaps = Boolean(sentry && release && env.SENTRY_AUTH_TOKEN && env.SENTRY_ORG && env.SENTRY_PROJECT)
 

@@ -80,6 +80,8 @@ function mulberry32(seed: number) {
  * Static CSS approximation.
  * Ribbon: one diagonal spectrum band over the background. Mesh: one radial-gradient per accent over the base.
  * Flow: the palette top (haze) to bottom (deep). Ripple: soft rings over the palette, center out.
+ * Voxel: a soft light-to-deep block of the palette over the background, with a floor shadow.
+ * Particles: a soft ring of the palette over the background.
  */
 export function cssLayers(p: GradientParams) {
   if (p.style === 'ribbon') {
@@ -104,6 +106,28 @@ export function cssLayers(p: GradientParams) {
       layers: [
         `repeating-radial-gradient(circle, rgb(255 255 255 / 0.22) 0 ${ring / 2}%, transparent ${ring}%)`,
         `radial-gradient(circle, ${stops.join(', ')})`,
+      ],
+    };
+  }
+  if (p.style === 'voxel') {
+    const c = p.colors;
+    const [deep, mid, light] = [c[0], c[Math.floor(c.length / 2)], c[c.length - 1]];
+    return {
+      base: p.background,
+      layers: [
+        // plain images only: the CSS export lists these under background-image
+        `radial-gradient(ellipse 20% 30% at 48% 40%, ${light}, ${mid} 55%, ${deep} 96%, transparent 100%)`,
+        `radial-gradient(ellipse at 50% 85%, rgb(0 0 0 / 0.18), transparent 40%)`,
+      ],
+    };
+  }
+  if (p.style === 'particles') {
+    const c = p.colors;
+    const [deep, mid, light] = [c[0], c[Math.floor(c.length / 2)], c[c.length - 1]];
+    return {
+      base: p.background,
+      layers: [
+        `radial-gradient(ellipse 34% 22% at 50% 50%, transparent 55%, ${light} 66%, ${mid} 76%, ${deep} 86%, transparent 97%)`,
       ],
     };
   }

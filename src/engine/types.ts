@@ -5,15 +5,18 @@ export type { GradientParams, GradientStyle };
 export const MIN_COLORS = 3;
 export const MAX_COLORS = 5;
 
-export const STYLES: { id: GradientStyle; label: string }[] = [
+/** Hidden styles stay out of the style menu but still render, so saved looks and share links that use them keep working. */
+export const STYLES: { id: GradientStyle; label: string; hidden?: boolean }[] = [
   { id: 'ribbon', label: 'Ribbon' },
   { id: 'mesh', label: 'Mesh' },
   { id: 'flow', label: 'Flow' },
   { id: 'ripple', label: 'Ripple' },
+  { id: 'voxel', label: 'Voxel', hidden: true }, // needs more visual work
+  { id: 'particles', label: 'Particles' },
 ];
 
-/** Settings each starter shares unless it says otherwise (the surface ones are unused by ribbon and mesh). */
-const SURFACE = { rings: 6, drops: 1, relief: 0.8, tilt: 0, sheen: 0.4, detail: 0.4, textSafe: true };
+/** Settings each starter shares unless it says otherwise (the surface, voxel and particle ones are unused by ribbon and mesh). */
+const SURFACE = { rings: 6, drops: 1, relief: 0.8, tilt: 0, sheen: 0.4, detail: 0.4, grid: 12, breakup: 0.45, drift: 0.3, gap: 0.1, density: 0.6, bead: 0.5, scatter: 0.6, textSafe: true };
 
 /** Built-in starting points. Each is a complete set of params. Hidden ones are kept but not shown in Start from. */
 export const STARTERS: { name: string; params: GradientParams; hidden?: boolean }[] = [
@@ -175,6 +178,50 @@ export const STARTERS: { name: string; params: GradientParams; hidden?: boolean 
       seed: 7,
     },
   },
+  {
+    name: 'Voxel cube',
+    hidden: true,
+    params: {
+      ...SURFACE,
+      style: 'voxel',
+      colors: ['#4733e0', '#7b61ff', '#a577ff', '#d8c6ff', '#f5f7fc'],
+      background: '#c6b7f7',
+      width: 0.26, twist: 0.8, curve: 0.8, fibers: 0.5, spread: 0.35, ribbons: 3, glow: 0,
+      grid: 12,
+      breakup: 0.45,
+      drift: 0.3,
+      gap: 0.1,
+      speed: 0.4,
+      softness: 0.3,
+      grain: 0.01,
+      angle: 0,
+      intensity: 0.5,
+      scale: 1,
+      seed: 7,
+    },
+  },
+  {
+    name: 'Bead ring',
+    params: {
+      ...SURFACE,
+      style: 'particles',
+      colors: ['#4733e0', '#7b61ff', '#a577ff', '#d8c6ff', '#f5f7fc'],
+      background: '#e9e4fb',
+      width: 0.26, twist: 0.8, curve: 0.8, fibers: 0.5, spread: 0.35, ribbons: 3, glow: 0,
+      density: 0.6,
+      bead: 0.5,
+      scatter: 0.6,
+      tilt: 0.45,
+      sheen: 0.5,
+      speed: 0.5,
+      softness: 0.4,
+      grain: 0.01,
+      angle: 0,
+      intensity: 0.5,
+      scale: 1,
+      seed: 7,
+    },
+  },
 ];
 
 export const DEFAULT_PARAMS: GradientParams = STARTERS[0].params;
@@ -192,7 +239,7 @@ export type ControlDef = {
 };
 
 const pct = (max: number) => (v: number) => `${Math.round((v / max) * 100)}%`;
-const ALL: GradientStyle[] = ['ribbon', 'mesh', 'flow', 'ripple'];
+const ALL: GradientStyle[] = ['ribbon', 'mesh', 'flow', 'ripple', 'voxel', 'particles'];
 const SURFACES: GradientStyle[] = ['flow', 'ripple'];
 
 export const CONTROLS: ControlDef[] = [
@@ -205,13 +252,20 @@ export const CONTROLS: ControlDef[] = [
   { key: 'glow', label: 'Glow', min: 0, max: 1, step: 0.01, styles: ['ribbon'], format: pct(1) },
   { key: 'softness', label: 'Softness', min: 0.05, max: 1, step: 0.01, styles: ALL, format: pct(1) },
   { key: 'intensity', label: 'Intensity', min: 0, max: 1.5, step: 0.01, styles: ['mesh'], format: pct(1.5) },
-  { key: 'scale', label: 'Scale', min: 0.3, max: 3, step: 0.01, styles: ['mesh', 'flow'], format: (v) => v.toFixed(2) },
+  { key: 'scale', label: 'Scale', min: 0.3, max: 3, step: 0.01, styles: ['mesh', 'flow', 'voxel', 'particles'], format: (v) => v.toFixed(2) },
+  { key: 'grid', label: 'Grid', min: 4, max: 20, step: 1, styles: ['voxel'], format: (v) => String(v) },
+  { key: 'breakup', label: 'Break up', min: 0, max: 1, step: 0.01, styles: ['voxel'], format: pct(1) },
+  { key: 'drift', label: 'Drift', min: 0, max: 1, step: 0.01, styles: ['voxel'], format: pct(1) },
+  { key: 'density', label: 'Density', min: 0, max: 1, step: 0.01, styles: ['particles'], format: pct(1) },
+  { key: 'bead', label: 'Bead size', min: 0, max: 1, step: 0.01, styles: ['particles'], format: pct(1) },
+  { key: 'scatter', label: 'Scatter', min: 0, max: 1, step: 0.01, styles: ['particles'], format: pct(1) },
+  { key: 'gap', label: 'Gap', min: 0, max: 0.4, step: 0.01, styles: ['voxel'], format: pct(1) },
   { key: 'drops', label: 'Drops', min: 1, max: 3, step: 1, styles: ['ripple'], format: (v) => String(v) },
   { key: 'rings', label: 'Rings', min: 2, max: 16, step: 0.5, styles: ['ripple'], format: (v) => String(v) },
   { key: 'relief', label: 'Relief', min: 0, max: 1.5, step: 0.01, styles: SURFACES, format: pct(1.5) },
   { key: 'detail', label: 'Detail', min: 0, max: 1, step: 0.01, styles: ['flow'], format: pct(1) },
-  { key: 'tilt', label: 'Tilt', min: 0, max: 1, step: 0.01, styles: SURFACES, format: pct(1) },
-  { key: 'sheen', label: 'Sheen', min: 0, max: 1, step: 0.01, styles: SURFACES, format: pct(1) },
+  { key: 'tilt', label: 'Tilt', min: 0, max: 1, step: 0.01, styles: [...SURFACES, 'particles'], format: pct(1) },
+  { key: 'sheen', label: 'Sheen', min: 0, max: 1, step: 0.01, styles: [...SURFACES, 'particles'], format: pct(1) },
   { key: 'angle', label: 'Direction', min: -180, max: 180, step: 1, styles: ALL, format: (v) => `${v}°` },
   { key: 'fibers', label: 'Fibers', min: 0, max: 1, step: 0.01, styles: ['ribbon'], format: pct(1) },
   { key: 'grain', label: 'Grain', min: 0, max: 0.25, step: 0.005, styles: ALL, format: pct(0.25) },
@@ -224,14 +278,14 @@ export const GROUPS: { id: string; label: string; keys: Record<GradientStyle, Nu
   {
     id: 'shape',
     label: 'Shape',
-    keys: { ribbon: ['ribbons', 'width', 'twist', 'curve'], mesh: ['scale', 'intensity'], flow: ['scale', 'relief', 'detail', 'tilt'], ripple: ['drops', 'rings', 'relief', 'tilt'] },
+    keys: { ribbon: ['ribbons', 'width', 'twist', 'curve'], mesh: ['scale', 'intensity'], flow: ['scale', 'relief', 'detail', 'tilt'], ripple: ['drops', 'rings', 'relief', 'tilt'], voxel: ['grid', 'breakup', 'drift', 'scale'], particles: ['density', 'bead', 'scatter', 'tilt', 'scale'] },
   },
   {
     id: 'light',
     label: 'Light',
-    keys: { ribbon: ['glow', 'softness', 'fibers', 'spread'], mesh: ['softness', 'grain'], flow: ['sheen', 'softness', 'grain'], ripple: ['sheen', 'softness', 'grain'] },
+    keys: { ribbon: ['glow', 'softness', 'fibers', 'spread'], mesh: ['softness', 'grain'], flow: ['sheen', 'softness', 'grain'], ripple: ['sheen', 'softness', 'grain'], voxel: ['gap', 'softness', 'grain'], particles: ['sheen', 'softness', 'grain'] },
   },
-  { id: 'motion', label: 'Motion', keys: { ribbon: ['speed', 'angle', 'grain'], mesh: ['speed', 'angle'], flow: ['speed', 'angle'], ripple: ['speed', 'angle'] } },
+  { id: 'motion', label: 'Motion', keys: { ribbon: ['speed', 'angle', 'grain'], mesh: ['speed', 'angle'], flow: ['speed', 'angle'], ripple: ['speed', 'angle'], voxel: ['speed', 'angle'], particles: ['speed', 'angle'] } },
 ];
 
 export const ASPECTS = [
@@ -320,6 +374,7 @@ export function sanitizeParams(input: unknown): GradientParams {
   }
   out.ribbons = Math.round(out.ribbons);
   out.drops = Math.round(out.drops);
+  out.grid = Math.round(out.grid);
   out.textSafe = o.textSafe !== false;
   if (typeof o.seed === 'number' && Number.isFinite(o.seed)) out.seed = Math.round(Math.abs(o.seed)) % 10000;
   return out;

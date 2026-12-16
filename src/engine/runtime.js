@@ -19,6 +19,8 @@ uniform vec3 uFrame; // composition frame: center x, center y, size (px). Defaul
 uniform float uWidth, uTwist, uCurve, uFibers, uSpread, uGlow;
 uniform float uRings, uRelief, uTilt, uSheen, uDetail; uniform int uDrops;
 uniform float uSafe; // 1: keep every pixel light enough for dark text
+uniform int uGrid; uniform float uBreak, uDrift, uGap;
+uniform float uDensity, uBead, uScatter;
 out vec4 o;
 
 // 2D simplex noise (Ashima Arts, MIT)
@@ -187,11 +189,205 @@ vec3 surface(vec2 uv,float t){
   return mix(col,haze,fog);
 }
 
+// VOXEL: a cube built from small cubes, wearing away at one corner into pieces that float off.
+// The cube sits at the origin (1 unit wide); the grid runs 0..N in each axis.
+float hash3(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+
+// Slab test against a box: (near, far) along the ray, and the outward normal where it enters.
+vec2 boxHit(vec3 ro,vec3 rd,vec3 lo,vec3 hi,out vec3 n){
+  vec3 inv=1.0/rd, t0=(lo-ro)*inv, t1=(hi-ro)*inv, a=min(t0,t1), b=max(t0,t1);
+  float tn=max(max(a.x,a.y),a.z), tf=min(min(b.x,b.y),b.z);
+  n=tn==a.x ? vec3(-sign(rd.x),0.0,0.0) : tn==a.y ? vec3(0.0,-sign(rd.y),0.0) : vec3(0.0,0.0,-sign(rd.z));
+  return vec2(tn,tf);
+}
+
+// Is cell c (integer-valued) still part of the cube? Cells near the top corner wear away first.
+bool voxelSolid(vec3 c,float N,float t){
+  float d=length(c+0.5-vec3(N,N,0.0))/N;
+  float h=hash3(c+uSeed*7.0);
+  if(d+0.22*h<uBreak*(1.05+0.05*sin(t*0.6))) return false;       // the worn corner, breathing slowly
+  bool surf=min(min(c.x,c.y),c.z)<=0.0 || max(max(c.x,c.y),c.z)>=N-1.0;
+  return !(surf && h<uBreak*0.06*(1.0-d));                         // a few loose cells across the faces
+}
+
+// Outward normal of a cell on the cube's outer layer; zero for inner cells. Edge and corner cells
+// belong to one of their faces, picked at random, so neighbouring faces never fight over a block.
+vec3 shellNormal(vec3 c,float N){
+  vec3 lo=step(c,vec3(0.0)), hi=step(vec3(N-1.0),c), m=lo+hi, sg=hi-lo;
+  float k=m.x+m.y+m.z;
+  if(k<0.5) return vec3(0.0);
+  float h=hash3(c+uSeed*3.3)*k;
+  if(m.x>0.5){ if(h<1.0) return vec3(sg.x,0.0,0.0); h-=1.0; }
+  if(m.y>0.5){ if(h<1.0) return vec3(0.0,sg.y,0.0); }
+  return m.z>0.5 ? vec3(0.0,0.0,sg.z) : vec3(0.0,sg.y,0.0);
+}
+
+// How far an outer block sits out from (+) or into (-) the cube, in cells: a slow swell rolls
+// across each face, blocks push out and settle back one by one, and a few sink in.
+float blockShift(vec3 c,vec3 n,float t){
+  vec3 a=abs(n);
+  vec2 f=a.x>0.5 ? c.yz : a.y>0.5 ? c.xz : c.xy;                  // position across the face
+  float ph=hash3(c+uSeed*5.1);
+  float swell=snoise(f*0.22+dot(n,vec3(3.1,5.7,9.3))+vec2(t*0.35,-t*0.2));
+  float pop=pow(max(0.0,sin(t*1.1+ph*6.2832+0.4*f.x)),6.0)*step(0.4,ph);
+  float sink=step(ph,0.16)*(0.6+0.4*sin(t*0.8+ph*40.0));
+  return uDrift*(0.6*swell+2.3*pop-0.9*sink);
+}
+
+vec3 voxel(vec2 uv,float t){
+  float N=float(uGrid);
+  // orthographic camera looking down at about 32 degrees, slowly circling the cube
+  float yaw=uAngle+0.7854+t*0.12, pitch=0.56;
+  vec3 fw=normalize(vec3(-cos(yaw)*cos(pitch),-sin(pitch),-sin(yaw)*cos(pitch)));
+  vec3 rt=normalize(cross(fw,vec3(0.0,1.0,0.0))), up=cross(rt,fw);
+  vec3 ro=-fw*3.0+(rt*uv.x+up*uv.y)*2.4*uScale;
+  vec3 rd=fw+vec3(1e-5)*(1.0-step(1e-5,abs(fw)));                  // no zero components for the slab test
+
+  // backdrop: the background color, brighter in the middle, with a soft shadow on a floor below the cube
+  vec3 bg=uBg*mix(1.1,0.82,smoothstep(0.15,1.3,length(uv)));
+  float tf=(-0.9-ro.y)/rd.y;
+  if(tf>0.0){
+    vec2 f=(ro+rd*tf).xz;
+    float sh=exp(-dot(f,f)/(0.18+0.4*uSoftness));
+    bg=mix(bg,bg*mix(vec3(1.0),palette(0.0),0.5)*0.55,sh*0.7);
+  }
+
+  vec3 P=(ro+0.5)*N;                                               // ray origin in grid units
+  float best=1e9, gap=uGap*0.5, loose=0.0;
+  vec3 bn=vec3(0.0), bc=vec3(0.0), lo=vec3(0.0), hi=vec3(0.0), n;
+  // Walk the grid cell by cell (Amanatides & Woo), over a margin of E cells around the cube that outer
+  // blocks can push out into. Each block is slightly smaller than its cell, so rays can pass down the
+  // grooves and land on the sides of neighbours. A cell in the margin belongs to the outer block it sits
+  // straight out from. Blocks can poke into the next cell along, so keep walking until the cells start
+  // beyond the nearest hit.
+  const float E=3.0;
+  vec2 bb=boxHit(P,rd,vec3(-E),vec3(N+E),n);
+  if(bb.x<bb.y && bb.y>0.0){
+    float tNow=max(bb.x,0.0);
+    vec3 c=clamp(floor(P+rd*(tNow+1e-4)),-E,N+E-1.0);
+    vec3 st=sign(rd), tD=abs(1.0/rd), tM=(c+max(st,0.0)-P)/rd;
+    for(int i=0;i<110;i++){
+      if(tNow>best) break;
+      vec3 o=clamp(c,0.0,N-1.0), dl=c-o;                           // o: the block this cell belongs to
+      if(voxelSolid(o,N,t)){
+        vec3 sn=shellNormal(o,N);
+        bool outer=dot(sn,sn)>0.5;
+        float along=dot(dl,sn);
+        // inside the cube, or straight out from this block's own face
+        if(dot(dl,dl)<0.5 || (outer && along>0.5 && abs(along*along-dot(dl,dl))<0.01)){
+          float sh=outer ? clamp(blockShift(o,sn,t),-0.9,E-0.6) : 0.0;
+          vec3 l=o+gap+sn*sh, u=o+1.0-gap+sn*sh;
+          vec2 h=boxHit(P,rd,l,u,n);
+          if(h.x<h.y && h.x>0.0 && h.x<best){best=h.x;bn=n;bc=o;lo=l;hi=u;}
+        }
+      }
+      tNow=min(min(tM.x,tM.y),tM.z);
+      if(tM.x<tM.y && tM.x<tM.z){c.x+=st.x;tM.x+=tD.x;}
+      else if(tM.y<tM.z){c.y+=st.y;tM.y+=tD.y;}
+      else{c.z+=st.z;tM.z+=tD.z;}
+      if(min(min(c.x,c.y),c.z)<-E || max(max(c.x,c.y),c.z)>N+E-1.0) break;
+    }
+  }
+  // pieces that have broken off, drifting out from the worn corner and back
+  int K=int(40.0*min(1.0,uBreak*2.0));
+  vec3 corner=vec3(N,N,0.0), mid=vec3(N*0.5);
+  for(int k=0;k<40;k++){
+    if(k>=K || uDrift<=0.0) break;
+    float fk=float(k)+uSeed*3.1;
+    vec3 r=vec3(hash3(vec3(fk,1.0,7.0)),hash3(vec3(fk,2.0,3.0)),hash3(vec3(fk,5.0,1.0)));
+    vec3 p0=corner+vec3(-r.x,-r.y,r.z)*uBreak*N*0.85;
+    float ph=r.x*6.2832+r.y*3.0;
+    float away=uDrift*N*(0.08+0.32*r.z)*(1.0+0.35*sin(t*0.7+ph));
+    vec3 pc=p0+normalize(p0-mid)*away+vec3(0.0,0.6*uDrift*sin(t*0.9+ph),0.0);
+    float s=(0.25+0.3*hash3(vec3(fk,9.0,2.0)))*(1.0-uGap);
+    vec2 h=boxHit(P,rd,pc-s,pc+s,n);
+    if(h.x<h.y && h.x>0.0 && h.x<best){best=h.x;bn=n;bc=clamp(floor(p0),0.0,N-1.0);lo=pc-s;hi=pc+s;loose=1.0;} // colored like the cell it left
+  }
+  if(best>=1e8) return bg;
+
+  vec3 hp=P+rd*best;
+  // light turns with the camera, from above and to the right, so the two sides always read apart
+  vec3 L=normalize(-fw*0.35+rt*0.55+vec3(0.0,0.85,0.0));
+  float dif=max(dot(bn,L),0.0);
+  // the palette drifts across the cube; faces that look up take the lighter end
+  float x=0.05+0.5*dot(bc/N,vec3(0.33,0.45,0.22))+0.25*max(bn.y,0.0)+0.06*sin(t*0.3+uSeed);
+  vec3 base=palette(clamp(x,0.0,1.0))*(0.9+0.2*hash3(bc+uSeed));
+  // cells set back from the outer faces sit in shadow
+  vec3 q=min(hp,N-hp);
+  float ao=1.0-0.55*(1.0-loose)*smoothstep(0.0,2.5,min(min(q.x,q.y),q.z));
+  vec3 col=base*(0.3+0.9*dif)*ao;
+  // a thin catch of light along each little cube's edges
+  vec3 e3=min(hp-lo,hi-hp)+abs(bn)*1e3;
+  float e=min(min(e3.x,e3.y),e3.z);
+  col+=(1.0-smoothstep(0.0,0.04+0.08*uSoftness,e))*0.1*(0.3+dif)*ao;
+  return col;
+}
+
+// PARTICLES: shaded beads orbiting a tilted ring, packed into a clump on one side and thinning out
+// on the other. Beads live in a 3D grid of cells, at most one per cell and always inside it, so a ray
+// walks the cells front to back and the first bead it meets is the nearest.
+vec3 particles(vec2 uv,float t){
+  vec3 bg=uBg*mix(1.06,0.86,smoothstep(0.2,1.3,length(uv)));
+  // the ring's frame: tilted back by Tilt, turned by Direction
+  float tau=0.2+1.2*uTilt, ca=cos(uAngle-0.3), sa=sin(uAngle-0.3);
+  mat2 rz=mat2(ca,sa,-sa,ca);
+  vec3 e1=vec3(rz*vec2(1.0,0.0),0.0), e2=vec3(rz*vec2(0.0,cos(tau)),-sin(tau)), e3=vec3(rz*vec2(0.0,sin(tau)),cos(tau));
+  vec3 ro=vec3(uv*1.08*uScale,3.0), rd=vec3(0.0,0.0,-1.0);          // orthographic, looking into the screen
+  // beads orbit the ring; the clump moves round more slowly, so beads flow through it
+  float spin=t*0.25, cs=cos(spin), ss=sin(spin);
+  mat2 sp=mat2(cs,ss,-ss,cs);
+  vec3 o=vec3(dot(ro,e1),dot(ro,e2),dot(ro,e3)), d=vec3(dot(rd,e1),dot(rd,e2),dot(rd,e3));
+  o.xy=sp*o.xy; d.xy=sp*d.xy;
+  d+=vec3(1e-5)*(1.0-step(1e-5,abs(d)));
+  float R=0.32, cell=mix(0.022,0.05,uBead), clump=2.7+t*0.13-spin;
+  float dens=mix(0.35,1.8,uDensity);
+
+  vec3 P=o/cell, n;                                                   // grid units
+  float ext=(R+0.27)/cell, zx=0.25/cell;
+  vec2 bb=boxHit(P,d,vec3(-ext,-ext,-zx),vec3(ext,ext,zx),n);
+  if(!(bb.x<bb.y && bb.y>0.0)) return bg;
+  vec3 c=floor(P+d*(max(bb.x,0.0)+1e-4));
+  vec3 st=sign(d), tD=abs(1.0/d), tM=(c+max(st,0.0)-P)/d;
+  float th=-1.0; vec3 nrm=vec3(0.0), hb=vec3(0.0);
+  for(int i=0;i<260;i++){
+    vec3 q=(c+0.5)*cell;                                              // cell centre, ring frame
+    float rr=length(q.xy), dr=length(vec2(rr-R,q.z));
+    if(dr<0.3){
+      float thick=0.5+0.5*cos(atan(q.y,q.x)-clump);
+      float sig=0.028+0.075*thick+uScatter*0.09*(1.0-thick);
+      float w=exp(-dr*dr/(2.0*sig*sig))*(0.12+0.88*pow(thick,1.3))*dens;
+      vec3 h=vec3(hash3(c+uSeed),hash3(c+17.1+uSeed),hash3(c+43.7+uSeed));
+      // beads grow and shrink smoothly as the clump passes, rather than popping in and out
+      float rc=(0.2+0.28*h.x)*(0.65+0.35*thick)*clamp((w-h.y)*4.0,0.0,1.0);
+      if(rc>0.02){
+        vec3 C=c+0.5+(vec3(hash3(c*1.7+3.1),hash3(c*2.3+9.4),hash3(c*0.7+21.0))-0.5)*(1.0-2.0*rc);
+        vec3 oc=P-C; float b=dot(oc,d), disc=b*b-dot(oc,oc)+rc*rc;
+        if(disc>0.0){th=-b-sqrt(disc); nrm=(P+d*th-C)/rc; hb=h; break;}
+      }
+    }
+    if(tM.x<tM.y && tM.x<tM.z){c.x+=st.x;tM.x+=tD.x;}
+    else if(tM.y<tM.z){c.y+=st.y;tM.y+=tD.y;}
+    else{c.z+=st.z;tM.z+=tD.z;}
+    if(abs(c.x+0.5)>ext+1.0 || abs(c.y+0.5)>ext+1.0 || abs(c.z+0.5)>zx+1.0) break;
+  }
+  if(th<0.0) return bg;
+  // normal back to the screen's frame for lighting
+  nrm.xy=transpose(sp)*nrm.xy;
+  vec3 nw=normalize(nrm.x*e1+nrm.y*e2+nrm.z*e3);
+  vec3 L=normalize(vec3(-0.45,0.6,0.65));
+  float dif=max(dot(nw,L),0.0);
+  float spec=pow(max(dot(reflect(-L,nw),vec3(0.0,0.0,1.0)),0.0),mix(60.0,12.0,uSoftness));
+  vec3 col=palette(mix(0.3,0.85,hb.z))*(0.3+0.8*dif)+uSheen*spec*0.6;
+  col*=mix(0.7,1.0,smoothstep(0.0,0.5,nw.z));                       // darker toward each bead's rim
+  float z=3.0-th*cell;                                                 // nearer beads are crisper, farther ones sink into the haze
+  return mix(col,bg,0.3*smoothstep(0.1,-0.25,z));
+}
+
 void main(){
   vec2 uv=(gl_FragCoord.xy-uFrame.xy)/uFrame.z;             // aspect-correct, size-independent
   float c=cos(uAngle), s=sin(uAngle);
   vec2 p=mat2(c,-s,s,c)*uv;
-  vec3 col=uStyle>=2 ? surface(uv,uTime) : uStyle==1 ? mesh(p*uScale,uTime) : ribbons(p,uTime);
+  vec3 col=uStyle==5 ? particles(uv,uTime) : uStyle==4 ? voxel(uv,uTime) : uStyle>=2 ? surface(uv,uTime) : uStyle==1 ? mesh(p*uScale,uTime) : ribbons(p,uTime);
   col=pow(max(col,0.0),vec3(1.0/2.2));                     // linear -> sRGB
   float px=max(1.0,uRes.y/1080.0);                          // same grain size at any export size
   col+=(hash(floor(gl_FragCoord.xy/px))-0.5)*uGrain;
@@ -217,10 +413,10 @@ void main(){
 const UNIFORMS = [
   'uRes', 'uTime', 'uColors', 'uCount', 'uSoftness', 'uGrain', 'uAngle', 'uIntensity', 'uScale', 'uSeed',
   'uStyle', 'uBg', 'uRibbons', 'uWidth', 'uTwist', 'uCurve', 'uFibers', 'uSpread', 'uGlow', 'uFrame',
-  'uRings', 'uRelief', 'uTilt', 'uSheen', 'uDetail', 'uDrops', 'uSafe',
+  'uRings', 'uRelief', 'uTilt', 'uSheen', 'uDetail', 'uDrops', 'uSafe', 'uGrid', 'uBreak', 'uDrift', 'uGap', 'uDensity', 'uBead', 'uScatter',
 ];
 
-const STYLE_ID = { ribbon: 0, mesh: 1, flow: 2, ripple: 3 };
+const STYLE_ID = { ribbon: 0, mesh: 1, flow: 2, ripple: 3, voxel: 4, particles: 5 };
 
 function hexToLinear(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -372,6 +568,14 @@ export class GradientRenderer {
     gl.uniform1f(loc.uSheen, P.sheen);
     gl.uniform1f(loc.uDetail, P.detail);
     gl.uniform1f(loc.uSafe, P.textSafe === false ? 0 : 1);
+    // older saved looks have no voxel settings: fall back to the defaults
+    gl.uniform1i(loc.uGrid, Math.max(4, Math.min(20, Math.round(P.grid ?? 12))));
+    gl.uniform1f(loc.uBreak, P.breakup ?? 0.45);
+    gl.uniform1f(loc.uDrift, P.drift ?? 0.3);
+    gl.uniform1f(loc.uGap, P.gap ?? 0.1);
+    gl.uniform1f(loc.uDensity, P.density ?? 0.6);
+    gl.uniform1f(loc.uBead, P.bead ?? 0.5);
+    gl.uniform1f(loc.uScatter, P.scatter ?? 0.6);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
