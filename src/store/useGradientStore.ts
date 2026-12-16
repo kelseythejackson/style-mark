@@ -112,7 +112,7 @@ export const useGradientStore = create<State>()(
       deletePreset: (id) => set((s) => ({ presets: s.presets.filter((p) => p.id !== id) })),
     }),
     {
-      name: 'brand-gradient',
+      name: 'style-mark',
       version: 2,
       // v1 only had the mesh style: keep old presets looking the same, and start the canvas on the new default.
       migrate: (persisted, version) => {

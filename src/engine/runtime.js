@@ -1,5 +1,5 @@
 /**
- * Brand Gradient runtime: a dependency-free WebGL2 animated gradient.
+ * Style Mark runtime: a dependency-free WebGL2 animated gradient.
  *
  * The app renders with this file directly, and the code exporter embeds it
  * verbatim (with `export` keywords stripped), so the code people ship is the

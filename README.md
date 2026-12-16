@@ -1,4 +1,4 @@
-# Brand Gradient
+# Style Mark
 
 Make a flowing gradient from 3–5 brand colors, check it behind your real text, then export it as PNGs or drop-in code.
 

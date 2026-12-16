@@ -30,7 +30,7 @@ export function GradientCanvas({ frame }: { frame: FrameRect | null }) {
       renderer.current = rendererHandle.current = r;
       r.setPlaying(initialPlaying);
     } catch (err) {
-      console.warn('[brand-gradient] falling back to CSS:', err);
+      console.warn('[style-mark] falling back to CSS:', err);
       canvas.remove();
       // Only knowable after trying to create the WebGL context (an external system).
       // oxlint-disable-next-line react/set-state-in-effect

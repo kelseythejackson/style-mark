@@ -9,7 +9,7 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-const pngName = (s: { w: number; h: number }) => `brand-gradient-${s.w}x${s.h}.png`;
+const pngName = (s: { w: number; h: number }) => `style-mark-${s.w}x${s.h}.png`;
 
 /** Why an export failed, in terms of what the person can do about it. */
 export type ExportFailure =
@@ -58,7 +58,7 @@ export async function exportZip(r: GradientRenderer, sizes: readonly ExportSize[
     zip.file(pngName(s), await render(r, s));
   }
   onProgress?.({ done: sizes.length, total: sizes.length, packing: true });
-  downloadBlob(await zip.generateAsync({ type: 'blob' }), 'brand-gradient.zip');
+  downloadBlob(await zip.generateAsync({ type: 'blob' }), 'style-mark.zip');
 }
 
 /** A plain-language message for a failed export. */

@@ -16,7 +16,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     // Sentry gets this through React's root error hooks (main.tsx), with the component stack
-    console.error('[brand-gradient] render error:', error, info.componentStack);
+    console.error('[style-mark] render error:', error, info.componentStack);
   }
 
   render() {
@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
             Something went wrong
           </h1>
           <p className="mt-2 text-[14px] text-mid">
-            Brand Gradient hit an error it couldn't recover from. Your current look and saved looks are kept in this browser, so reloading
+            Style Mark hit an error it couldn't recover from. Your current look and saved looks are kept in this browser, so reloading
             picks up where you left off.
           </p>
           <div className="mt-5 flex items-center gap-4">

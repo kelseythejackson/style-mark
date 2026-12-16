@@ -201,6 +201,20 @@ export function HelpPanel({ top }: { top: number }) {
           ))}
         </dl>
       </Section>
+
+      <Section title="Something wrong?">
+        <p className="text-[12px] leading-[17px] text-mid">
+          <a
+            href="https://github.com/kelseythejackson/style-mark/issues/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-graphite underline decoration-graphite/30 underline-offset-2 hover:text-signal"
+          >
+            Report a problem on GitHub
+          </a>
+          . Say what you did and what happened, and which browser you used. You need a free GitHub account.
+        </p>
+      </Section>
     </section>
   );
 }

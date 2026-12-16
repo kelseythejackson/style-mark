@@ -125,7 +125,7 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, ref) {
     >
       {/* Phones show only the view switch and More; the title stays for screen readers */}
       <div className="flex items-center gap-4 compact:contents xl:gap-5">
-        <h1 className="text-[15px] font-semibold compact:sr-only">Brand Gradient</h1>
+        <h1 className="text-[15px] font-semibold compact:sr-only">Style Mark</h1>
         <Button variant="text" onClick={togglePlaying} disabled={reducedMotion} aria-pressed={!playing} aria-keyshortcuts="Space" title={stillTitle ?? `${playLabel(playing)} (Space)`} className="compact:hidden">
           {playLabel(playing)}
         </Button>
