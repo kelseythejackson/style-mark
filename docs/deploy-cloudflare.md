@@ -8,8 +8,8 @@ for any unknown path.
 
 1. In the Cloudflare dashboard, go to **Workers & Pages > Create** and import this GitHub
    repository.
-2. Name the Worker `brand-gradient`. The name must match `name` in `wrangler.jsonc`, or the build
-   fails; if you picked another name, change it in that file instead.
+2. The Worker is named `style-mark` (live at `https://style-mark.kelseythej.workers.dev`). The name
+   must match `name` in `wrangler.jsonc`, or the build fails; rename both together.
 3. Build settings (**Settings > Build**):
    - Build command: `npm run build`
    - Deploy command: `npx wrangler deploy` (the default)

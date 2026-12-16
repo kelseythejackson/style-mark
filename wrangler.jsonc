@@ -2,7 +2,7 @@
 // "name" must match the Worker's name in the Cloudflare dashboard, or the build fails.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "brand-gradient",
+  "name": "style-mark",
   "compatibility_date": "2026-12-16",
   "assets": {
     "directory": "./dist",
