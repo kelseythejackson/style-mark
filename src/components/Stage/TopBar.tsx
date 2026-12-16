@@ -1,8 +1,44 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { reducedMotion } from '../../engine/motion';
 import { ASPECTS } from '../../engine/types';
+import { useHistory } from '../../store/history';
 import { useGradientStore, type View } from '../../store/useGradientStore';
 import { Button, Segmented } from '../ui';
+
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
+const UNDO_KEYS = MAC ? '⌘Z' : 'Ctrl+Z';
+const REDO_KEYS = MAC ? 'Shift ⌘Z' : 'Ctrl+Y';
+
+/** Undo and redo for the look. `stacked` lays them out as menu rows. */
+function HistoryButtons({ stacked = false, after }: { stacked?: boolean; after?: () => void }) {
+  const { past, future, undo, redo } = useHistory();
+  const row = stacked ? '!justify-between !px-2 !py-2' : '';
+  const keys = (k: string) => (stacked ? <span className="text-[12px] font-normal text-mid">{k}</span> : null);
+  return (
+    <>
+      <Button
+        variant="text"
+        onClick={() => { undo(); after?.(); }}
+        disabled={!past.length}
+        title={stacked ? undefined : `Undo (${UNDO_KEYS})`}
+        aria-keyshortcuts={MAC ? 'Meta+Z' : 'Control+Z'}
+        className={row}
+      >
+        Undo{keys(UNDO_KEYS)}
+      </Button>
+      <Button
+        variant="text"
+        onClick={() => { redo(); after?.(); }}
+        disabled={!future.length}
+        title={stacked ? undefined : `Redo (${REDO_KEYS})`}
+        aria-keyshortcuts={MAC ? 'Meta+Shift+Z' : 'Control+Y'}
+        className={row}
+      >
+        Redo{keys(REDO_KEYS)}
+      </Button>
+    </>
+  );
+}
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'edit', label: 'Edit' },
@@ -45,7 +81,7 @@ function MoreMenu() {
   };
 
   return (
-    <div ref={wrap} className="relative sm:hidden">
+    <div ref={wrap} className="relative roomy:hidden">
       <Button ref={trigger} variant="text" aria-expanded={open} aria-controls="bar-more" onClick={() => setOpen((o) => !o)} className="!px-2 !py-1.5">
         More
       </Button>
@@ -57,6 +93,7 @@ function MoreMenu() {
           <Button variant="text" onClick={then(randomizeSeed)} className="!justify-start !px-2 !py-2">
             Shuffle
           </Button>
+          <HistoryButtons stacked after={() => setOpen(false)} />
           {view === 'edit' && (
             <div className="px-2 py-1.5">
               <p className="mb-1.5 text-[12px] text-mid">Export frame</p>
@@ -79,22 +116,25 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, ref) {
   return (
     <header
       ref={ref}
-      className="glass absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-x-4 gap-y-2 rounded-xl py-1.5 pr-1.5 pl-1.5 sm:inset-x-4 sm:top-4 sm:flex-wrap sm:py-2 sm:pr-2 sm:pl-4 xl:grid xl:grid-cols-[1fr_auto_1fr]"
+      className="glass absolute inset-x-3 top-3 z-30 flex items-center justify-between gap-x-4 gap-y-2 rounded-xl py-1.5 pr-1.5 pl-1.5 roomy:inset-x-4 roomy:top-4 roomy:flex-wrap roomy:py-2 roomy:pr-2 roomy:pl-4 roomy:xl:grid roomy:xl:grid-cols-[1fr_auto_1fr]"
     >
       {/* Phones show only the view switch and More; the title stays for screen readers */}
-      <div className="flex items-center gap-5 max-sm:contents">
-        <h1 className="text-[15px] font-semibold max-sm:sr-only">Brand Gradient</h1>
-        <Button variant="text" onClick={togglePlaying} disabled={reducedMotion} aria-pressed={!playing} title={stillTitle} className="max-sm:hidden">
+      <div className="flex items-center gap-5 compact:contents">
+        <h1 className="text-[15px] font-semibold compact:sr-only">Brand Gradient</h1>
+        <Button variant="text" onClick={togglePlaying} disabled={reducedMotion} aria-pressed={!playing} title={stillTitle} className="compact:hidden">
           {playLabel(playing)}
         </Button>
-        <Button variant="text" onClick={randomizeSeed} className="max-sm:hidden">
+        <Button variant="text" onClick={randomizeSeed} className="compact:hidden">
           Shuffle
         </Button>
+        <div className="flex items-center gap-4 compact:hidden">
+          <HistoryButtons />
+        </div>
       </div>
       <Segmented label="View" options={VIEWS} value={view} onChange={setView} glass />
       {/* Controls that only apply to some views keep their space when hidden,
           so the bar is the same height and layout in every view */}
-      <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 sm:flex xl:flex-nowrap xl:justify-end">
+      <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 roomy:flex roomy:xl:flex-nowrap roomy:xl:justify-end">
         <div className={view === 'edit' ? '' : 'invisible'} inert={view !== 'edit'}>
           <Segmented label="Export frame" options={ASPECTS} value={aspect} onChange={setAspect} glass />
         </div>

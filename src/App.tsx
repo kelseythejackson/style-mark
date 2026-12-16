@@ -8,9 +8,12 @@ import { GradientCanvas } from './components/Stage/GradientCanvas';
 import { TopBar } from './components/Stage/TopBar';
 import type { FrameRect } from './engine/runtime.js';
 import { ASPECTS, PLACEMENTS } from './engine/types';
+import { handleHistoryKey } from './store/history';
 import { useGradientStore } from './store/useGradientStore';
 
 const GAP = 16;
+/** Short landscape screens dock the panels to the right. Matches the `dock` variant in index.css. */
+const DOCK_QUERY = '(orientation: landscape) and (max-height: 519.98px)';
 
 export default function App() {
   const setParams = useGradientStore((s) => s.setParams);
@@ -23,10 +26,16 @@ export default function App() {
   const [frame, setFrame] = useState<FrameRect | null>(null);
   const [barBottom, setBarBottom] = useState(72);
   const [benchH, setBenchH] = useState(260);
+  const [dock, setDock] = useState({ w: 0, top: 0 });
 
   // In context frames the placement; every other view frames the export aspect ratio.
   const shape = view === 'context' ? PLACEMENTS.find((p) => p.id === placement)! : ASPECTS.find((a) => a.id === aspect) ?? ASPECTS[0];
   const ratio = shape.w / shape.h;
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleHistoryKey);
+    return () => window.removeEventListener('keydown', handleHistoryKey);
+  }, []);
 
   // Open a share link: load its params, then clear the hash so a refresh keeps later edits.
   useEffect(() => {
@@ -44,12 +53,16 @@ export default function App() {
     const fit = () => {
       const W = window.innerWidth;
       const H = window.innerHeight;
+      const docked = matchMedia(DOCK_QUERY).matches;
       const bench = W >= 1024 ? 292 : Math.round(H * 0.46); // 292 fits the tallest bench (Edit) without scrolling
       if (bar.current) lastBarBottom.current = bar.current.getBoundingClientRect().bottom;
-      const inset = W >= 640 ? 16 : 12; // the bench's distance from the bottom edge
-      const top = lastBarBottom.current + GAP;
-      const bottom = H - inset - bench - GAP;
-      const aw = W - GAP * 2;
+      const inset = docked || W < 640 ? 12 : 16; // the bench's distance from the screen edge
+      // Docked: the bench is a column on the right, below the bar; the frame gets the rest.
+      const benchW = docked ? Math.min(400, Math.round(W * 0.46)) : 0;
+      const top = lastBarBottom.current + (docked ? 12 : GAP);
+      const bottom = docked ? H - inset : H - inset - bench - GAP;
+      const left = docked ? inset : GAP;
+      const aw = docked ? W - inset - benchW - GAP - left : W - GAP * 2;
       const ah = Math.max(80, bottom - top);
       let w = aw;
       let h = w / ratio;
@@ -57,9 +70,10 @@ export default function App() {
         h = ah;
         w = h * ratio;
       }
-      setFrame({ x: (W - w) / 2, y: top + (ah - h) / 2, w, h });
+      setFrame({ x: left + (aw - w) / 2, y: top + (ah - h) / 2, w, h });
       setBarBottom(lastBarBottom.current);
       setBenchH(bench);
+      setDock({ w: benchW, top });
     };
     // Layout measurement of the top bar (an external system): sync is the point here.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -74,7 +88,7 @@ export default function App() {
   }, [hidden, ratio]);
 
   return (
-    <div className="fixed inset-0 overflow-hidden" style={{ '--bench-h': `${benchH}px` } as CSSProperties}>
+    <div className="fixed inset-0 overflow-hidden" style={{ '--bench-h': `${benchH}px`, '--bench-w': `${dock.w}px`, '--bench-top': `${dock.top}px` } as CSSProperties}>
       <GradientCanvas frame={frame} />
 
       {/* The export frame: everything outside it is veiled, lightly while editing and more in context */}

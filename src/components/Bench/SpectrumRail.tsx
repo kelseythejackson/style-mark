@@ -112,7 +112,7 @@ export function SpectrumRail() {
                 label={`Color ${i + 1} value`}
                 errorId={ERROR_ID}
                 onInvalid={track(i)}
-                className="mt-3 w-[72px] px-1 py-0.5 text-center"
+                className="mt-3 w-[72px] px-1 py-0.5 text-center max-sm:w-[56px] max-sm:px-0.5 max-sm:text-[11px] dock:w-[56px]! dock:px-0.5! dock:text-[11px]!"
               />
               {/* Per-color actions appear on hover or keyboard focus, so the rail stays clean */}
               <div className="mt-0.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">

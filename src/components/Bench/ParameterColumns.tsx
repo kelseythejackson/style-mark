@@ -8,7 +8,7 @@ export function ParameterColumns() {
   const setParam = useGradientStore((s) => s.setParam);
   const textSafe = useGradientStore((s) => s.params.textSafe !== false);
   return (
-    <div className="grid gap-x-8 gap-y-6 sm:grid-cols-3">
+    <div className="grid gap-x-8 gap-y-6 sm:grid-cols-3 dock:grid-cols-1!">
       {GROUPS.map((g) => (
         <section key={g.id} aria-labelledby={`group-${g.id}`}>
           <div className="flex min-h-7 items-center justify-between gap-2">

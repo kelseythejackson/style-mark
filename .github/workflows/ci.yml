@@ -1,0 +1,51 @@
+# Checks every push to main and every pull request: lint, typecheck, production build,
+# and known vulnerabilities in the packages that ship to users.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # `build` runs `tsc -b` first, so this is the typecheck too.
+      - name: Typecheck and build
+        run: npm run build
+
+      - name: Audit shipped dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Report bundle size
+        run: |
+          {
+            echo '### Bundle size'
+            echo '| File | Size | Gzipped |'
+            echo '| --- | ---: | ---: |'
+            for f in dist/assets/*.js dist/assets/*.css; do
+              printf '| %s | %s KB | %s KB |\n' "$(basename "$f")" "$(( $(wc -c < "$f") / 1024 ))" "$(( $(gzip -c "$f" | wc -c) / 1024 ))"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

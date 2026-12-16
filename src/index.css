@@ -16,6 +16,28 @@
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Short landscape screens (phones on their side, short windows): panels dock to the right so
+   the frame keeps the full height. Keep in sync with DOCK_QUERY in App.tsx. */
+@custom-variant dock (@media (orientation: landscape) and (max-height: 519.98px));
+/* The top bar's one-row phone layout: narrow screens, or docked ones */
+/* Block form: the one-line form would split a comma-separated media query into a selector list */
+@custom-variant compact {
+  @media (max-width: 639.98px) {
+    @slot;
+  }
+  @media (orientation: landscape) and (max-height: 519.98px) {
+    @slot;
+  }
+}
+@custom-variant roomy {
+  @media (min-width: 640px) and (min-height: 520px) {
+    @slot;
+  }
+  @media (min-width: 640px) and (orientation: portrait) {
+    @slot;
+  }
+}
+
 :root {
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
@@ -94,6 +116,11 @@ body {
 }
 .glass-strong {
   background: rgb(255 255 255 / 0.82);
+}
+/* Glass inside glass (a menu in the top bar): the parent's backdrop-filter stops the child's blur
+   from reaching the page, so it needs a near-solid fill to stay readable over the panels. */
+.glass .glass {
+  background: rgb(250 250 251 / 0.97);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass {

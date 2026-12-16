@@ -136,7 +136,7 @@ function TextForm({ onDone }: { onDone: () => void }) {
   );
   return (
     <form
-      className="mt-3 grid gap-3 sm:grid-cols-2"
+      className="mt-3 grid gap-3 sm:grid-cols-2 dock:grid-cols-1!"
       onSubmit={(e) => {
         e.preventDefault();
         onDone();
@@ -144,9 +144,9 @@ function TextForm({ onDone }: { onDone: () => void }) {
     >
       {field('brand', 'Brand name')}
       {field('cta', 'Button label')}
-      <div className="sm:col-span-2">{field('headline', 'Headline')}</div>
-      <div className="sm:col-span-2">{field('subhead', 'Subhead (website hero only)')}</div>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+      <div className="sm:col-span-2 dock:col-span-1!">{field('headline', 'Headline')}</div>
+      <div className="sm:col-span-2 dock:col-span-1!">{field('subhead', 'Subhead (website hero only)')}</div>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2 dock:col-span-1!">
         <Segmented label="Text color" options={[{ id: 'dark', label: 'Dark text' }, { id: 'light', label: 'Light text' }] as const} value={text.ink} onChange={(v) => setText({ ink: v })} glass />
         <Segmented label="Typeface" options={[{ id: 'serif', label: 'Serif' }, { id: 'sans', label: 'Sans' }] as const} value={text.type} onChange={(v) => setText({ type: v })} glass />
         <Button variant="primary" type="submit" className="ml-auto">
@@ -323,9 +323,9 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
         ref={benchRef}
         aria-label="Check the look in context"
         style={{ height: 'var(--bench-h)' }}
-      className="glass absolute inset-x-3 bottom-3 z-20 overflow-y-auto rounded-2xl px-5 pt-4 pb-5 sm:inset-x-4 sm:bottom-4 sm:px-6"
+      className="glass absolute inset-x-3 bottom-3 z-20 overflow-y-auto rounded-2xl px-5 pt-4 pb-5 sm:inset-x-4 sm:bottom-4 sm:px-6 dock:top-[var(--bench-top)]! dock:right-3! dock:bottom-3! dock:left-auto! dock:h-auto! dock:w-[var(--bench-w)]! dock:px-5!"
       >
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-12">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-12 dock:grid-cols-[minmax(0,1fr)]! dock:gap-6!">
           <section aria-labelledby="placements-h" className="min-w-0">
             <Heading id="placements-h">Placements</Heading>
             <ul className="-mx-1 mt-2 flex gap-1 overflow-x-auto px-1 py-1">
@@ -375,13 +375,13 @@ export const ContextView = forwardRef<HTMLElement, { frame: FrameRect | null }>(
                     const r = results[id];
                     const ok = passes(r);
                     return (
-                      <li key={id} className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-graphite/10 py-2 text-[13px] sm:grid-cols-[10px_120px_minmax(0,1fr)_170px_120px]">
+                      <li key={id} className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-graphite/10 py-2 text-[13px] sm:grid-cols-[10px_120px_minmax(0,1fr)_170px_120px] dock:grid-cols-[10px_minmax(0,1fr)_auto]!">
                         <span className={`h-2 w-2 rounded-full ${!r ? 'bg-hair' : ok ? 'bg-[#16794A]' : 'bg-[#A35A00]'}`} />
                         <span className="font-medium">{LAYER_LABEL[id]}</span>
-                        <span className="hidden text-mid sm:block">
+                        <span className="hidden text-mid sm:block dock:hidden!">
                           {id === 'cta' ? 'On a solid button' : r ? `${colorName(id)} ${text.type}, ${Math.round(r.px)} px at full size` : ''}
                         </span>
-                        <span className="hidden sm:block">{r?.ratio != null ? `${r.ratio.toFixed(1)} : 1${id === 'cta' ? '' : r.live ? ' now' : ' at its lowest'}` : 'Measuring…'}</span>
+                        <span className="hidden sm:block dock:hidden!">{r?.ratio != null ? `${r.ratio.toFixed(1)} : 1${id === 'cta' ? '' : r.live ? ' now' : ' at its lowest'}` : 'Measuring…'}</span>
                         <span className={`font-medium ${ok ? 'text-[#16794A]' : 'text-[#A35A00]'}`}>{r?.ratio == null ? '' : ok ? 'Passes AA' : `Needs ${r.need} : 1`}</span>
                       </li>
                     );
